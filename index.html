@@ -3,20 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Sweet Day O</title>
+    <title>Sweet Day-O</title>
     <link rel="stylesheet" href="/src/ui/style.css" />
   </head>
   <body>
     <div id="game"></div>
     <div id="overlay" aria-hidden="false">
-      <h1 class="logo"><img src="/assets/logo.png" alt="Sweet Day O" /></h1>
+      <h1 class="logo"><img src="/assets/logo.png" alt="Sweet Day-O" /></h1>
       <div class="controls" role="note" aria-label="Controls">
-        <div class="keys">
-          <span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span>
-          <span class="or">or</span>
-          <span class="key">↑</span><span class="key">←</span><span class="key">↓</span><span class="key">→</span>
-        </div>
-        <div class="label">Move</div>
+        <div class="row head"><span class="who">P1</span><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span><span class="act">move</span><span class="key wide">Space</span><span class="act">shake tree</span></div>
+        <div class="row"><span class="join">Join:</span><span class="key">↑←↓→</span><span class="plus">+</span><span class="key wide">Enter</span><span class="sep">·</span><span class="key">IJKL</span><span class="plus">+</span><span class="key">O</span><span class="sep">·</span><span class="key">Num 8456</span><span class="plus">+</span><span class="key">0</span><span class="sep">·</span><span class="key">Gamepad</span></div>
       </div>
     </div>
     <script type="module" src="/src/main.ts"></script>

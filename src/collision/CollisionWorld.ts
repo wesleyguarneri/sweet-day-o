@@ -102,8 +102,10 @@ export class CollisionWorld {
     return false;
   }
 
-  isBlocked(r: Rect): boolean {
+  /** Is the box blocked? `limit` is an optional extra area the box must stay inside. */
+  isBlocked(r: Rect, limit?: Rect | null): boolean {
     if (!contains(this.bounds, r)) return true;
+    if (limit && !contains(limit, r)) return true;
     if (this.findStatic(r)) return true;
     if (this.fields.length > 0) {
       const stepsX = Math.max(1, Math.ceil(r.w / this.fieldStep));
@@ -120,8 +122,12 @@ export class CollisionWorld {
     return false;
   }
 
-  /** Move a box by (dx, dy), sliding along obstacles. */
-  move(box: Rect, dx: number, dy: number): MoveResult {
+  /**
+   * Move a box by (dx, dy), sliding along obstacles. `limit`, if given, is an
+   * extra area the box may not leave (used to keep local players together).
+   * Callers must only pass a limit that already contains the box.
+   */
+  move(box: Rect, dx: number, dy: number, limit?: Rect | null): MoveResult {
     // If we somehow start inside something (e.g. a bad spawn), let the
     // character walk out freely rather than trapping it.
     if (this.isBlocked(box)) {
@@ -136,13 +142,13 @@ export class CollisionWorld {
     let blockedY = false;
 
     if (dx !== 0) {
-      const step = this.sweepAxis(current, dx, 0);
+      const step = this.sweepAxis(current, dx, 0, limit);
       movedX += step;
       current = offset(current, step, 0);
       if (step !== dx) {
         blockedX = true;
         if (dy === 0) {
-          const nudge = this.tryNudge(current, dx - step, 'x');
+          const nudge = this.tryNudge(current, dx - step, 'x', limit);
           if (nudge) {
             movedY += nudge.y;
             movedX += nudge.x;
@@ -153,13 +159,13 @@ export class CollisionWorld {
     }
 
     if (dy !== 0) {
-      const step = this.sweepAxis(current, 0, dy);
+      const step = this.sweepAxis(current, 0, dy, limit);
       movedY += step;
       current = offset(current, 0, step);
       if (step !== dy) {
         blockedY = true;
         if (dx === 0) {
-          const nudge = this.tryNudge(current, dy - step, 'y');
+          const nudge = this.tryNudge(current, dy - step, 'y', limit);
           if (nudge) {
             movedX += nudge.x;
             movedY += nudge.y;
@@ -173,14 +179,14 @@ export class CollisionWorld {
   }
 
   /** Largest portion of the axis-aligned step that stays free. */
-  private sweepAxis(box: Rect, dx: number, dy: number): number {
+  private sweepAxis(box: Rect, dx: number, dy: number, limit?: Rect | null): number {
     const amount = dx !== 0 ? dx : dy;
-    if (!this.isBlocked(offset(box, dx, dy))) return amount;
+    if (!this.isBlocked(offset(box, dx, dy), limit)) return amount;
     let lo = 0;
     let hi = 1;
     for (let i = 0; i < 10; i++) {
       const mid = (lo + hi) / 2;
-      if (this.isBlocked(offset(box, dx * mid, dy * mid))) hi = mid;
+      if (this.isBlocked(offset(box, dx * mid, dy * mid), limit)) hi = mid;
       else lo = mid;
     }
     // Snap tiny residues to zero so we rest flush against the obstacle.
@@ -192,19 +198,19 @@ export class CollisionWorld {
    * When blocked head-on, check whether shifting a few pixels sideways would
    * clear the obstacle; if so, slide toward that gap.
    */
-  private tryNudge(box: Rect, remaining: number, axis: 'x' | 'y'): Vec2 | null {
+  private tryNudge(box: Rect, remaining: number, axis: 'x' | 'y', limit?: Rect | null): Vec2 | null {
     const speed = Math.abs(remaining);
     const dir = Math.sign(remaining);
     for (let n = 1; n <= this.cornerNudge; n++) {
       for (const side of [-1, 1]) {
         const s = n * side;
         const shifted = axis === 'x' ? offset(box, 0, s) : offset(box, s, 0);
-        if (this.isBlocked(shifted)) continue;
+        if (this.isBlocked(shifted, limit)) continue;
         const ahead = axis === 'x' ? offset(shifted, dir, 0) : offset(shifted, 0, dir);
-        if (this.isBlocked(ahead)) continue;
+        if (this.isBlocked(ahead, limit)) continue;
         const slide = Math.min(speed, n) * side;
         const candidate = axis === 'x' ? { x: 0, y: slide } : { x: slide, y: 0 };
-        if (this.isBlocked(offset(box, candidate.x, candidate.y))) continue;
+        if (this.isBlocked(offset(box, candidate.x, candidate.y), limit)) continue;
         return candidate;
       }
     }

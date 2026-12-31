@@ -1,10 +1,11 @@
-# Sweet Day O
+# Sweet Day-O
 
 A 2D pixel-art orchard game, built one milestone at a time.
 
-**Current milestone — Phase 1: World map & character movement.** You can explore a hand-laid-out
-96×72-tile orchard as Pip, a fox cub in a teal scarf. Multiplayer, fruit, hunters and scoring are
-not part of this milestone.
+**Current milestone — Phase 2: Local multiplayer & fruit collection.** Up to five players share one
+screen in a hand-laid-out 96×72-tile orchard, each as Pip the fox cub in their own scarf colour.
+Shake fruit trees, then walk over the fallen fruit to collect it. There are no game rules yet: no
+scoring, rounds, hunters or pressure plates.
 
 ## Running
 
@@ -13,26 +14,38 @@ npm install
 npm run dev        # http://localhost:5173
 ```
 
-| Action     | Keys        |
-| ---------- | ----------- |
-| Move up    | W / ↑       |
-| Move down  | S / ↓       |
-| Move left  | A / ←       |
-| Move right | D / →       |
+### Controls
 
-Hold two keys to walk diagonally (8 directions).
+| Player | Move | Shake a tree |
+| ------ | ---- | ------------ |
+| P1 (always present) | W A S D | Space |
+| Join with arrows | ↑ ← ↓ → | Enter |
+| Join with IJKL | I J K L | O |
+| Join with numpad (Num Lock on) | 8 4 5 6 (or 2) | 0 |
+| Join with a gamepad | Left stick or d-pad | A (bottom button) |
+
+- **Joining:** press any key of an unused control set, or any input on a gamepad. Up to 5 players.
+  Each new player appears next to the group.
+- **Shaking:** stand next to a fruit tree's trunk and press your shake button. Up to 2 fruit fall.
+  The same tree can be shaken again after 0.6 s.
+- **Collecting:** walk over fruit on the ground. If several players are close, the nearest one gets
+  it. The panels in the top-right show each player's count.
+- **Regrowth:** picked spots regrow fruit after 12–20 s.
+- **Shared screen:** everyone stays on one screen. The camera zooms out in whole-number steps (down
+  to half the normal zoom) to keep the group in view. Players can't spread further apart than that
+  view allows. Players pass through each other.
 
 Other scripts:
 
 ```bash
 npm run build      # type-check + production build into dist/
 npm run preview    # serve the production build
-npm test           # unit tests (movement, collision, map validity & reachability)
+npm test           # unit tests (movement, collision, map, leash, camera zoom, fruit)
 npm run typecheck
 npm run assets     # regenerate all pixel art into public/assets/
 ```
 
-Add `?debug` to the URL to see every collider, the water collision field and the player's hitbox.
+Add `?debug` to the URL to see every collider, the water collision field and every player's hitbox.
 
 ## Tech
 
@@ -61,14 +74,24 @@ src/
     AmbientLife.ts           butterflies (cosmetic)
     DebugOverlay.ts          ?debug visualisation
   collision/                 CollisionWorld (spatial hash, water field, sliding)
+  players/
+    PlayerManager.ts         joining, control sets, colours, tags, per-player fruit counts
+    groupLeash.ts            keeps the group close enough to share the screen
+    playerColors.ts          the five player colours
+  fruit/
+    FruitSystem.ts           hanging/falling/ground fruit sprites, shaking, pickup
+    FruitTreeState.ts        engine-free tree state (spots, cooldown, regrowth)
+    fruitCatalog.ts          fruit kinds, spots on each tree, tuning values
+    landing.ts               picks landing spots a fox can actually reach
   characters/
-    characterDefs.ts         Pip's data (sheet layout, speed, hitbox)
+    characterDefs.ts         Pip's data + one variant per player colour
     CharacterMotor.ts        engine-free simulation (velocity, facing, collision)
     Character.ts             motor + MovementSource + animated sprite
     CharacterAnimations.ts   idle/walk × 4 directions
     movement.ts              pure maths: normalisation, acceleration, facing
-  input/                     MovementSource interface, KeyboardMovement
-  camera/CameraController.ts smooth multi-target follow, integer zoom, map clamping
+  input/                     PlayerControls interface, keyboard control sets, gamepads
+  camera/                    group-framing follow camera + engine-free zoom maths
+  ui/HudScene.ts             per-player fruit counters (top-right)
 tools/                       pixel-art generator (PNG encoder, palette, sprites)
 tests/                       node:test unit tests (run directly by Node's type stripping)
 public/assets/               generated art (committed)
@@ -76,10 +99,8 @@ public/assets/               generated art (committed)
 
 ### Built to extend
 
-- **More players:** `MovementSource` decouples who steers a character (keyboard now; network or AI
-  later). `CharacterMotor` has no engine code, so it can run remotely or on a server. The map
-  already provides 5 spawn points, and `CameraController.setTargets()` follows the centroid of
-  several targets.
+- **Online play:** `MovementSource` decouples who steers a character (local controls now; network
+  or AI later). `CharacterMotor` has no engine code, so it can run remotely or on a server.
 - **Gameplay objects:** `MapData.regions` names every area, so fruit spawns and hunter patrols can
   hook onto them. New object kinds are one entry in `objectCatalog.ts`.
 - **More maps:** anything that produces `MapData` works, whether it's another authored layout or a

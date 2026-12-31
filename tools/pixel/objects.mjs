@@ -69,7 +69,10 @@ function trunk(img, x0, y0, w, h) {
   img.set(x0 + w, y0 + h - 2, BARK[1]);
 }
 
-const FRUIT_SPOTS = [
+// Where fruit hangs on a 32x40 fruit tree (sprite pixels). Fruit is drawn
+// as separate sprites so it can be shaken off — mirrored in
+// src/fruit/fruitCatalog.ts. Cherry trees use the even-numbered spots only.
+export const FRUIT_SPOTS = [
   [6, 15], [12, 18], [20, 11], [24, 17], [11, 9], [17, 21], [18, 5], [26, 11],
 ];
 
@@ -88,11 +91,24 @@ function fruitTree(kind) {
         [22, 10, 7, 6, 0.05],
         [16, 6.5, 7.5, 5.5, 0.1],
       ], tones);
-      FRUIT_SPOTS.forEach(([x, y], i) => {
-        if (kind === 'cherry' && i % 2 === 1) return;
-        drawFruit(img, x, y, kind);
-      });
     },
+  });
+}
+
+/**
+ * A single fruit (8x8). Its "spot" pixel — the coordinate listed in
+ * FRUIT_SPOTS — lands on sprite pixel (2, 3) for every kind.
+ */
+function fruitSprite(kind) {
+  return compose(8, 8, {
+    draw: (img) => drawFruit(img, 2, 3, kind),
+  });
+}
+
+function fruitShadow() {
+  return compose(8, 4, {
+    draw: (img) => img.fillEllipse(4, 2, 3.5, 1.5, SHADOW),
+    outline: null,
   });
 }
 
@@ -918,6 +934,8 @@ function dockPost() {
 export function buildObjectSprites() {
   const s = {};
   for (const k of ['apple', 'orange', 'pear', 'cherry', 'peach']) s[`tree_${k}`] = fruitTree(k);
+  for (const k of ['apple', 'orange', 'pear', 'cherry', 'peach']) s[`fruit_${k}`] = fruitSprite(k);
+  s.fruit_shadow = fruitShadow();
   s.tree_oak = oakTree();
   s.tree_pine = pineTree(0);
   s.tree_pine_b = pineTree(1);

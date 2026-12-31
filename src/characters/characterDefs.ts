@@ -1,5 +1,5 @@
-// Data describing each playable character. Only Pip exists for now; future
-// characters (and per-player colour variants) are new entries here.
+// Data describing each playable character. Only Pip exists for now (in five
+// scarf colours, one per local player); future characters are new entries.
 
 import type { MotorConfig } from './CharacterMotor.ts';
 import type { Direction } from './movement.ts';
@@ -24,9 +24,9 @@ export interface CharacterDef {
 }
 
 export const PIP: CharacterDef = {
-  id: 'pip',
+  id: 'pip-1',
   displayName: 'Pip',
-  textureKey: 'pip',
+  textureKey: 'pip-1',
   frameWidth: 16,
   frameHeight: 20,
   anchor: { x: 8, y: 18 },
@@ -44,3 +44,8 @@ export const PIP: CharacterDef = {
     hitbox: { x: -5, y: -5, w: 10, h: 6 },
   },
 };
+
+/** Pip wearing player `index`'s scarf colour (index 0..4 → fox_1..fox_5.png). */
+export function pipVariant(index: number): CharacterDef {
+  return { ...PIP, id: `pip-${index + 1}`, textureKey: `pip-${index + 1}` };
+}

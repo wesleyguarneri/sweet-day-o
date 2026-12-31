@@ -1,4 +1,4 @@
-/* Sweet Day O — minimal page chrome. The game world fills the window; the
+/* Sweet Day-O — minimal page chrome. The game world fills the window; the
    overlay holds only the logo and a small controls hint. */
 
 * {
@@ -42,7 +42,7 @@ body {
 }
 
 .logo img {
-  width: calc(132 * var(--px));
+  width: calc(128 * var(--px));
   height: calc(24 * var(--px));
   image-rendering: pixelated;
   image-rendering: crisp-edges;
@@ -59,16 +59,25 @@ body {
   box-shadow: inset 0 0 0 var(--px) #6e4a5e;
   color: #fff3dc;
   display: flex;
-  align-items: center;
-  gap: calc(var(--px) * 3);
-  font-size: calc(var(--px) * 4);
-  image-rendering: pixelated;
+  flex-direction: column;
+  gap: calc(var(--px) * 2);
+  font-size: calc(var(--px) * 3.4);
 }
 
-.keys {
+.row {
   display: flex;
   align-items: center;
   gap: var(--px);
+  white-space: nowrap;
+}
+
+.who {
+  background: #3cc0b4;
+  color: #fff;
+  font-weight: 700;
+  padding: 0 var(--px);
+  margin-right: var(--px);
+  box-shadow: 0 var(--px) 0 #238a86;
 }
 
 .key {
@@ -81,18 +90,23 @@ body {
   color: #2b1d2e;
   font-weight: 700;
   box-shadow: 0 var(--px) 0 #c49a7a;
-  font-size: calc(var(--px) * 3.4);
+  font-size: calc(var(--px) * 3.2);
 }
 
-.or {
-  opacity: 0.7;
-  margin: 0 var(--px);
-  font-size: calc(var(--px) * 3);
-}
-
-.label {
+.act {
+  margin: 0 calc(var(--px) * 2) 0 var(--px);
   font-weight: 700;
-  letter-spacing: 0.05em;
+}
+
+.join {
+  font-weight: 700;
+  margin-right: var(--px);
+}
+
+.plus,
+.sep {
+  opacity: 0.7;
+  margin: 0 calc(var(--px) * 0.5);
 }
 
 @media (max-width: 900px), (max-height: 560px) {

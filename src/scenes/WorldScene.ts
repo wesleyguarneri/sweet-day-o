@@ -1,15 +1,15 @@
-// The explorable orchard: composes map rendering, collision, the player
-// character, input and the camera. Game logic lives in the modules it wires
-// together, not here.
+// The explorable orchard: composes map rendering, collision, local players,
+// fruit and the camera. Game logic lives in the modules it wires together.
 
 import Phaser from 'phaser';
 import { CameraController } from '../camera/CameraController.ts';
-import { Character } from '../characters/Character.ts';
 import { PIP } from '../characters/characterDefs.ts';
 import type { CollisionWorld } from '../collision/CollisionWorld.ts';
 import { MAX_FRAME_DT } from '../config/gameConfig.ts';
-import { KeyboardMovement } from '../input/KeyboardMovement.ts';
+import { FruitSystem } from '../fruit/FruitSystem.ts';
 import type { MovementSource } from '../input/MovementSource.ts';
+import { PlayerManager } from '../players/PlayerManager.ts';
+import { HUD_REGISTRY_KEY } from '../ui/HudScene.ts';
 import { AmbientLife } from '../world/AmbientLife.ts';
 import { DebugOverlay } from '../world/DebugOverlay.ts';
 import { type MapData, mapPixelBounds } from '../world/MapData.ts';
@@ -20,10 +20,10 @@ import { buildCollisionWorld } from '../world/worldCollision.ts';
 export class WorldScene extends Phaser.Scene {
   private map!: MapData;
   private collision!: CollisionWorld;
-  private player!: Character;
+  private players!: PlayerManager;
+  private fruit!: FruitSystem;
   private cameraController!: CameraController;
   private ambient!: AmbientLife;
-  private keyboard!: KeyboardMovement;
   private debug: DebugOverlay | null = null;
 
   constructor() {
@@ -32,18 +32,20 @@ export class WorldScene extends Phaser.Scene {
 
   create(): void {
     this.map = buildOrchardMap();
-    new MapRenderer(this, this.map).build();
+    const renderer = new MapRenderer(this, this.map);
+    renderer.build();
     this.collision = buildCollisionWorld(this.map);
+    this.fruit = new FruitSystem(this, this.map, this.collision, renderer.objectImages, PIP.motor.hitbox);
 
-    const spawn = this.map.spawnPoints[0];
-    this.player = new Character(this, PIP, this.collision, spawn.x, spawn.y);
-    this.keyboard = new KeyboardMovement(this);
-    this.player.setMovementSource(this.keyboard);
+    this.players = new PlayerManager(this, this.collision, this.map.spawnPoints);
+    this.players.addFirstPlayer();
+    this.registry.set(HUD_REGISTRY_KEY, this.players);
 
     this.cameraController = new CameraController(this.cameras.main, mapPixelBounds(this.map));
-    this.cameraController.setTargets([this.player]);
+    this.cameraController.setTargets(this.players.players.map((p) => p.character));
     this.cameraController.fitToViewport(this.scale.width, this.scale.height);
     this.cameraController.snap();
+    this.players.setSpread(this.cameraController.maxSpread());
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this));
 
@@ -57,40 +59,81 @@ export class WorldScene extends Phaser.Scene {
   update(_time: number, deltaMs: number): void {
     // Clamp dt so a stalled tab can't produce a huge step through obstacles.
     const dt = Math.min(deltaMs / 1000, MAX_FRAME_DT);
-    this.player.update(dt);
+
+    const before = this.players.players.length;
+    const shakers = this.players.update(dt);
+    if (this.players.players.length !== before) {
+      this.cameraController.setTargets(this.players.players.map((p) => p.character));
+    }
+
+    const collectors = this.players.players.map((p) => p.character);
+    const positions = collectors.map((c) => ({ x: c.x, y: c.y }));
+    for (const p of shakers) this.fruit.shake({ x: p.character.x, y: p.character.y }, positions);
+    for (const pick of this.fruit.update(dt, collectors)) this.players.addFruit(this.players.players[pick.collector]);
+
     this.cameraController.update(dt);
     this.ambient.update(dt);
-    this.debug?.drawHitbox(this.player.motor.hitboxAt());
+    this.debug?.drawHitboxes(this.players.players.map((p) => p.character.motor.hitboxAt()));
   }
 
   private onResize(size: Phaser.Structs.Size): void {
     this.cameraController.fitToViewport(size.width, size.height);
+    this.players.setSpread(this.cameraController.maxSpread());
   }
 
   /** Development-only handle used by automated browser tests. */
   private exposeTestHooks(): void {
     const scene = this;
+    const player = (i: number) => scene.players.players.find((p) => p.index === i);
     (window as unknown as { __sweetDay: unknown }).__sweetDay = {
+      /** Player 1's motor state (Phase 1 compatibility). */
       get player() {
-        return scene.player.motor.snapshot();
+        return player(0)?.character.motor.snapshot();
+      },
+      get players() {
+        return scene.players.players.map((p) => ({
+          index: p.index,
+          controls: p.controls.id,
+          fruit: p.fruit,
+          anim: p.character.sprite.anims.currentAnim?.key ?? null,
+          texture: p.character.sprite.texture.key,
+          tag: p.character.tagFrame,
+          ...p.character.motor.snapshot(),
+        }));
       },
       get camera() {
         const c = scene.cameras.main;
         return { scrollX: c.scrollX, scrollY: c.scrollY, zoom: c.zoom, width: c.width, height: c.height, worldView: { ...c.worldView } };
       },
       get anim() {
-        return scene.player.sprite.anims.currentAnim?.key ?? null;
+        return player(0)?.character.sprite.anims.currentAnim?.key ?? null;
+      },
+      get spread() {
+        return scene.cameraController.maxSpread();
+      },
+      get fruit() {
+        return {
+          hanging: scene.fruit.hangingTotal,
+          ground: scene.fruit.ground.map((g) => ({ kind: g.kind, x: g.x, y: g.y, collectible: g.collectible })),
+          trees: scene.fruit.trees.map((t) => ({ kind: t.kind, x: t.x, y: t.y, trunk: t.trunk, hanging: t.state.hangingCount })),
+        };
       },
       map: { width: this.map.widthTiles * this.map.tileSize, height: this.map.heightTiles * this.map.tileSize, objects: this.map.objects.length },
-      teleport(x: number, y: number) {
-        scene.player.motor.x = x;
-        scene.player.motor.y = y;
+      teleport(x: number, y: number, index = 0) {
+        player(index)?.character.teleport(x, y);
         scene.cameraController.snap();
       },
-      /** Steer with a fixed vector (null = back to keyboard). */
-      steer(x: number | null, y = 0) {
+      /** Steer a player with a fixed vector (null = back to their controls). */
+      steer(x: number | null, y = 0, index = 0) {
+        const p = player(index);
+        if (!p) return;
         const fixed: MovementSource | null = x === null ? null : { getMovement: () => ({ x, y }) };
-        scene.player.setMovementSource(fixed ?? scene.keyboard);
+        p.character.setMovementSource(fixed ?? p.controls);
+      },
+      shake(index = 0) {
+        const p = player(index);
+        const all = scene.players.players.map((q) => ({ x: q.character.x, y: q.character.y }));
+        return p ? scene.fruit.shake({ x: p.character.x, y: p.character.y }, all) : -1;
       },
       find(kind: string) {
         return scene.map.objects.filter((o) => o.kind === kind).map((o) => ({ x: o.x, y: o.y }));

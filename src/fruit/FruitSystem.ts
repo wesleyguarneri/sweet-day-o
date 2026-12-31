@@ -1,0 +1,272 @@
+// Fruit on trees, shaking, falling, lying on the ground and being collected.
+//
+//  hanging ──shake──▶ falling ──lands──▶ on ground ──walk over──▶ collected
+//     ▲                                                              │
+//     └──────────────────────── regrows after a while ◀──────────────┘
+//
+// Tree state lives in FruitTreeState (engine-free); this class owns the
+// sprites and animations and asks the PlayerManager who picked what up.
+
+import Phaser from 'phaser';
+import { ASSET_KEYS } from '../assets/assetManifest.ts';
+import type { CollisionWorld } from '../collision/CollisionWorld.ts';
+import type { Rect, Vec2 } from '../collision/geometry.ts';
+import { DEPTH } from '../config/gameConfig.ts';
+import type { MapData } from '../world/MapData.ts';
+import { objectDef } from '../world/objectCatalog.ts';
+import { FRUIT_SPRITE, FRUIT_TUNING, type FruitKind, fruitFrame, fruitOfTree, fruitSpots } from './fruitCatalog.ts';
+import { FruitTreeState } from './FruitTreeState.ts';
+import { findLandingSpot } from './landing.ts';
+
+interface FruitTree {
+  kind: FruitKind;
+  /** Tree ground anchor (world px). */
+  x: number;
+  y: number;
+  /** Trunk centre used for "close enough to shake". */
+  trunk: Vec2;
+  /** Tree sprite mirrored? Fruit positions and sprites mirror with it. */
+  flip: boolean;
+  state: FruitTreeState;
+  spots: Vec2[];
+  hanging: (Phaser.GameObjects.Image | null)[];
+  sprite: Phaser.GameObjects.Image | null;
+}
+
+interface GroundFruit {
+  kind: FruitKind;
+  x: number;
+  y: number;
+  image: Phaser.GameObjects.Image;
+  shadow: Phaser.GameObjects.Image;
+  collectible: boolean;
+}
+
+export interface Collector {
+  readonly x: number;
+  readonly y: number;
+}
+
+export class FruitSystem {
+  readonly trees: FruitTree[] = [];
+  readonly ground: GroundFruit[] = [];
+  private readonly scene: Phaser.Scene;
+  private readonly world: CollisionWorld;
+  private readonly standBox: Rect;
+  private readonly random: () => number;
+  private inFlight = 0;
+
+  /**
+   * @param treeSprites map from "x,y" of each placed tree to its image, so
+   *   shaking can wobble the right sprite.
+   * @param standBox hitbox of a character relative to its feet; fruit only
+   *   lands where a character can stand.
+   */
+  constructor(
+    scene: Phaser.Scene,
+    map: MapData,
+    world: CollisionWorld,
+    treeSprites: ReadonlyMap<string, Phaser.GameObjects.Image>,
+    standBox: Rect,
+    random: () => number = Math.random,
+  ) {
+    this.scene = scene;
+    this.world = world;
+    this.standBox = standBox;
+    this.random = random;
+    for (const o of map.objects) {
+      const kind = fruitOfTree(o.kind);
+      if (!kind) continue;
+      const def = objectDef(o.kind);
+      const c = def.colliders[0];
+      const flip = !!o.flipX;
+      // Mirroring a sprite about its anchor maps pixel offset dx to -dx - 1.
+      const spots = fruitSpots(kind).map((s) => ({ x: flip ? -s.x - 1 : s.x, y: s.y }));
+      const tree: FruitTree = {
+        kind,
+        x: o.x,
+        y: o.y,
+        trunk: { x: o.x + c.x + c.w / 2, y: o.y + c.y + c.h / 2 },
+        flip,
+        state: new FruitTreeState(spots.length),
+        spots,
+        hanging: [],
+        sprite: treeSprites.get(`${o.x},${o.y}`) ?? null,
+      };
+      tree.hanging = spots.map((_, i) => this.makeHanging(tree, i));
+      this.trees.push(tree);
+    }
+  }
+
+  get hangingTotal(): number {
+    return this.trees.reduce((n, t) => n + t.state.hangingCount, 0);
+  }
+
+  private makeHanging(tree: FruitTree, i: number): Phaser.GameObjects.Image {
+    const s = tree.spots[i];
+    // The fruit sprite's spot pixel must land exactly on the tree's spot pixel.
+    const spotX = tree.flip ? FRUIT_SPRITE.w - 1 - FRUIT_SPRITE.spotX : FRUIT_SPRITE.spotX;
+    const img = this.scene.add.image(tree.x + s.x - spotX, tree.y + s.y - FRUIT_SPRITE.spotY, ASSET_KEYS.objects, fruitFrame(tree.kind));
+    img.setOrigin(0, 0);
+    img.setFlipX(tree.flip);
+    // Just above its tree in the y-sort, so it follows the tree's layering.
+    img.setDepth(DEPTH.objects + tree.y + 0.01);
+    return img;
+  }
+
+  /** The fruit tree whose trunk is nearest to `p` and within reach, if any. */
+  treeInReach(p: Vec2): FruitTree | null {
+    let best: FruitTree | null = null;
+    let bestD: number = FRUIT_TUNING.shakeReach;
+    for (const t of this.trees) {
+      const d = Math.hypot(t.trunk.x - p.x, t.trunk.y - p.y);
+      if (d <= bestD) {
+        best = t;
+        bestD = d;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * Shake the nearest tree in reach of `p`. `characters` are everyone's
+   * positions: fruit lands away from them so it can be seen on the ground.
+   * Returns how many fruit fell, or -1 if no fruit tree was in reach.
+   */
+  shake(p: Vec2, characters: readonly Vec2[] = [p]): number {
+    const tree = this.treeInReach(p);
+    if (!tree) return -1;
+    if (!tree.state.canShake) return 0;
+    const room = FRUIT_TUNING.maxGroundFruit - this.ground.length - this.inFlight;
+    // Only take fruit off the tree if it has somewhere to land.
+    const landings: Vec2[] = [];
+    const taken = this.ground.map((g) => ({ x: g.x, y: g.y }));
+    for (let k = 0; k < Math.min(FRUIT_TUNING.dropsPerShake, Math.max(0, room)); k++) {
+      const spot = findLandingSpot(
+        this.world,
+        this.standBox,
+        tree.trunk.x,
+        tree.trunk.y,
+        this.random,
+        [...taken, ...landings],
+        characters,
+        FRUIT_TUNING.landingClearance,
+      );
+      if (spot) landings.push(spot);
+    }
+    const dropped = tree.state.shake(this.random, landings.length);
+    dropped.forEach((spotIndex, k) => {
+      const img = tree.hanging[spotIndex];
+      tree.hanging[spotIndex] = null;
+      if (img) this.fall(tree, img, landings[k]);
+    });
+    // After the falling fruit is detached, so the wobble never nudges it.
+    this.wobble(tree);
+    return dropped.length;
+  }
+
+  /** Little left-right shiver of the tree sprite (whole pixels only). */
+  private wobble(tree: FruitTree): void {
+    const targets: Phaser.GameObjects.Image[] = [];
+    if (tree.sprite) targets.push(tree.sprite);
+    for (const h of tree.hanging) if (h) targets.push(h);
+    const base = targets.map((t) => t.x);
+    const pattern = [1, -1, 1, -1, 0];
+    pattern.forEach((dx, i) => {
+      this.scene.time.delayedCall(i * 50, () => targets.forEach((t, k) => t.active && t.setX(base[k] + dx)));
+    });
+  }
+
+  private fall(tree: FruitTree, img: Phaser.GameObjects.Image, land: Vec2): void {
+    this.inFlight++;
+    const startX = img.x + FRUIT_SPRITE.w / 2;
+    const startY = img.y + FRUIT_SPRITE.groundY;
+    img.setOrigin(0.5, FRUIT_SPRITE.groundY / FRUIT_SPRITE.h);
+    img.setPosition(startX, startY);
+    img.setDepth(DEPTH.fallingFruit);
+    const shadow = this.scene.add.image(land.x, land.y, ASSET_KEYS.objects, 'fruit_shadow').setDepth(DEPTH.decal).setAlpha(0);
+    this.scene.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: FRUIT_TUNING.fallTime * 1000,
+      ease: 'Linear',
+      onUpdate: (tw) => {
+        const t = tw.getValue() ?? 0;
+        // Gravity: accelerate down; small sideways drift to the landing spot.
+        const x = startX + (land.x - startX) * t;
+        const y = startY + (land.y - startY) * t * t;
+        img.setPosition(Math.round(x), Math.round(y));
+        shadow.setAlpha(t);
+      },
+      onComplete: () => {
+        this.inFlight--;
+        img.setPosition(land.x, land.y);
+        img.setDepth(DEPTH.objects + land.y);
+        const g: GroundFruit = { kind: tree.kind, x: land.x, y: land.y, image: img, shadow, collectible: false };
+        this.ground.push(g);
+        // A tiny bounce, then it can be picked up.
+        this.scene.tweens.add({
+          targets: img,
+          y: land.y - 3,
+          duration: 90,
+          yoyo: true,
+          ease: 'Quad.easeOut',
+          onComplete: () => {
+            img.setY(land.y);
+            g.collectible = true;
+          },
+        });
+      },
+    });
+  }
+
+  /**
+   * Advance regrowth and hand ground fruit to whoever is standing on it.
+   * Returns the (collector index, fruit) pairs picked up this frame.
+   */
+  update(dt: number, collectors: readonly Collector[]): { collector: number; kind: FruitKind }[] {
+    for (const t of this.trees) {
+      for (const i of t.state.update(dt)) {
+        const img = this.makeHanging(t, i);
+        img.setAlpha(0);
+        this.scene.tweens.add({ targets: img, alpha: 1, duration: 400 });
+        t.hanging[i] = img;
+      }
+    }
+
+    const picked: { collector: number; kind: FruitKind }[] = [];
+    for (let gi = this.ground.length - 1; gi >= 0; gi--) {
+      const g = this.ground[gi];
+      if (!g.collectible) continue;
+      let who = -1;
+      let bestD: number = FRUIT_TUNING.pickupRadius;
+      collectors.forEach((c, ci) => {
+        const d = Math.hypot(c.x - g.x, c.y - g.y);
+        if (d <= bestD) {
+          who = ci;
+          bestD = d;
+        }
+      });
+      if (who < 0) continue;
+      this.ground.splice(gi, 1);
+      picked.push({ collector: who, kind: g.kind });
+      this.collectAnimation(g, collectors[who]);
+    }
+    return picked;
+  }
+
+  /** Fruit hops up toward the collector's head and fades out. */
+  private collectAnimation(g: GroundFruit, c: Collector): void {
+    g.shadow.destroy();
+    g.image.setDepth(DEPTH.fallingFruit);
+    this.scene.tweens.add({
+      targets: g.image,
+      x: Math.round(c.x),
+      y: Math.round(c.y) - 20,
+      alpha: 0,
+      duration: 260,
+      ease: 'Quad.easeOut',
+      onComplete: () => g.image.destroy(),
+    });
+  }
+}

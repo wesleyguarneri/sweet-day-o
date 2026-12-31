@@ -1,34 +1,40 @@
-// Smooth top-down follow camera.
+// Smooth top-down follow camera for one or more characters.
 //
-// * Follows the centroid of any number of targets (one player today; several
-//   players later).
+// * Frames the bounding box of all targets (one player, or a whole couch).
 // * Exponential smoothing that is frame-rate independent.
-// * Integer zoom chosen from the viewport size so pixels stay square & crisp.
+// * Zoom is a whole number chosen from the viewport size, so pixels stay
+//   square and crisp. With several players it steps down (at most to half the
+//   base zoom) to keep everyone on screen, easing between steps.
 // * Clamped to the map so nothing outside the world is ever shown.
+// * maxSpread() tells the player manager how far apart players may get so the
+//   group always fits at the most zoomed-out level.
 
 import Phaser from 'phaser';
 import type { Rect, Vec2 } from '../collision/geometry.ts';
-import { VIEW } from '../config/gameConfig.ts';
+import type { Spread } from '../players/groupLeash.ts';
+import { GROUP_MARGIN, groupSpread, pickGroupZoom, pickZoom } from './cameraMath.ts';
+
+export { pickZoom } from './cameraMath.ts';
 
 export interface CameraTarget {
   readonly x: number;
   readonly y: number;
 }
 
-/** Whole-number zoom that shows roughly VIEW.targetWidth x targetHeight art px. */
-export function pickZoom(viewWidth: number, viewHeight: number): number {
-  const z = Math.round(Math.min(viewWidth / VIEW.targetWidth, viewHeight / VIEW.targetHeight));
-  return Math.min(VIEW.maxZoom, Math.max(VIEW.minZoom, z));
-}
+const ZOOM_OUT_SECONDS = 0.2;
+const ZOOM_IN_SECONDS = 0.45;
 
 export class CameraController {
   private readonly camera: Phaser.Cameras.Scene2D.Camera;
   private targets: CameraTarget[] = [];
   private focus: Vec2 = { x: 0, y: 0 };
+  private baseZoom = 1;
+  private targetZoom = 1;
+  private zoomFrom = 1;
+  private zoomT = 1;
+  private zoomDuration = ZOOM_IN_SECONDS;
   /** Higher = snappier. ~8 feels natural for a walking character. */
   smoothing = 8;
-  /** Vertical framing offset: characters are tall, so look slightly above the feet. */
-  private readonly lookOffsetY = -8;
 
   constructor(camera: Phaser.Cameras.Scene2D.Camera, world: Rect) {
     this.camera = camera;
@@ -42,17 +48,47 @@ export class CameraController {
 
   /** Jump straight to the targets (no easing) — used on spawn. */
   snap(): void {
+    this.targetZoom = this.desiredZoom();
+    this.zoomT = 1;
+    this.camera.setZoom(this.targetZoom);
     this.focus = this.desiredFocus();
     this.apply();
   }
 
   /** Re-pick zoom for the current viewport size. */
   fitToViewport(width: number, height: number): void {
-    this.camera.setZoom(pickZoom(width, height));
+    this.baseZoom = pickZoom(width, height);
+    this.targetZoom = this.desiredZoom();
+    this.zoomT = 1;
+    this.camera.setZoom(this.targetZoom);
     this.apply();
   }
 
+  /** The zoom the camera settles at for a single player. */
+  get base(): number {
+    return this.baseZoom;
+  }
+
+  /** Allowed player spread for the current viewport. */
+  maxSpread(): Spread {
+    return groupSpread(this.camera.width, this.camera.height, this.baseZoom);
+  }
+
   update(dt: number): void {
+    // Zoom: pick the whole-number target, ease toward it.
+    const want = this.desiredZoom();
+    if (want !== this.targetZoom) {
+      this.zoomFrom = this.camera.zoom;
+      this.zoomDuration = want < this.targetZoom ? ZOOM_OUT_SECONDS : ZOOM_IN_SECONDS;
+      this.targetZoom = want;
+      this.zoomT = 0;
+    }
+    if (this.zoomT < 1) {
+      this.zoomT = Math.min(1, this.zoomT + dt / this.zoomDuration);
+      const e = 1 - Math.pow(1 - this.zoomT, 3); // ease-out cubic
+      this.camera.setZoom(this.zoomT >= 1 ? this.targetZoom : this.zoomFrom + (this.targetZoom - this.zoomFrom) * e);
+    }
+
     const goal = this.desiredFocus();
     const t = 1 - Math.exp(-this.smoothing * dt);
     this.focus.x += (goal.x - this.focus.x) * t;
@@ -63,15 +99,35 @@ export class CameraController {
     this.apply();
   }
 
-  private desiredFocus(): Vec2 {
-    if (this.targets.length === 0) return { ...this.focus };
-    let x = 0;
-    let y = 0;
+  private bounds(): { minX: number; maxX: number; minY: number; maxY: number } | null {
+    if (this.targets.length === 0) return null;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
     for (const t of this.targets) {
-      x += t.x;
-      y += t.y;
+      minX = Math.min(minX, t.x);
+      maxX = Math.max(maxX, t.x);
+      minY = Math.min(minY, t.y);
+      maxY = Math.max(maxY, t.y);
     }
-    return { x: x / this.targets.length, y: y / this.targets.length + this.lookOffsetY };
+    return { minX, maxX, minY, maxY };
+  }
+
+  private desiredZoom(): number {
+    const b = this.bounds();
+    if (!b || this.targets.length < 2) return this.baseZoom;
+    return pickGroupZoom(b.maxX - b.minX, b.maxY - b.minY, this.camera.width, this.camera.height, this.baseZoom, this.targetZoom);
+  }
+
+  private desiredFocus(): Vec2 {
+    const b = this.bounds();
+    if (!b) return { ...this.focus };
+    // Centre the margin-padded box: characters are tall, so this looks a
+    // little above the feet.
+    const top = b.minY - GROUP_MARGIN.top;
+    const bottom = b.maxY + GROUP_MARGIN.bottom;
+    return { x: (b.minX + b.maxX) / 2, y: (top + bottom) / 2 };
   }
 
   private apply(): void {

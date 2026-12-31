@@ -3,7 +3,8 @@
 // the same motor can later run for remote players or on a server.
 
 import type { CollisionWorld } from '../collision/CollisionWorld.ts';
-import type { Rect, Vec2 } from '../collision/geometry.ts';
+import { type Rect, type Vec2, contains } from '../collision/geometry.ts';
+import { clipToLeash } from '../players/groupLeash.ts';
 import { type Direction, approach, facingFor, normalizeIntent } from './movement.ts';
 
 export interface MotorConfig {
@@ -53,16 +54,33 @@ export class CharacterMotor {
 
   /**
    * Advance the simulation by `dt` seconds with a desired movement direction
-   * (any length; it is normalised to at most 1).
+   * (any length; it is normalised to at most 1). `leash`, if given, is the
+   * area the character's ground position must stay inside.
    */
-  step(intentX: number, intentY: number, dt: number): void {
+  step(intentX: number, intentY: number, dt: number, leash: Rect | null = null): void {
     const intent = normalizeIntent(intentX, intentY);
     const hasInput = intent.x !== 0 || intent.y !== 0;
     const target: Vec2 = { x: intent.x * this.config.speed, y: intent.y * this.config.speed };
     const rate = hasInput ? this.config.acceleration : this.config.deceleration;
     const v = approach({ x: this.vx, y: this.vy }, target, rate, dt);
 
-    const result = this.world.move(this.hitboxAt(), v.x * dt, v.y * dt);
+    let dx = v.x * dt;
+    let dy = v.y * dt;
+    let limit: Rect | null = null;
+    if (leash) {
+      const h = this.config.hitbox;
+      // The leash constrains the feet point; express it for the hitbox.
+      const boxLimit = { x: leash.x + h.x, y: leash.y + h.y, w: leash.w + h.w, h: leash.h + h.h };
+      if (contains(boxLimit, this.hitboxAt())) {
+        limit = boxLimit; // enforced inside collision (also covers sliding & nudges)
+      } else {
+        // Already outside (e.g. the window shrank): only allow moving back in.
+        const clipped = clipToLeash(this.x, this.y, dx, dy, leash);
+        dx = clipped.x;
+        dy = clipped.y;
+      }
+    }
+    const result = this.world.move(this.hitboxAt(), dx, dy, limit);
     this.x += result.dx;
     this.y += result.dy;
     // Kill velocity into walls so we do not "stick" with stored momentum.

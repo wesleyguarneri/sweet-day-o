@@ -1,8 +1,7 @@
-// "Sweet Day O" pixel logo, drawn with a tiny bold bitmap font. The final
-// "O" is a little orange.
+// "Sweet Day-O" pixel logo, drawn with a tiny bold bitmap font.
 
 import { Img } from './canvas.mjs';
-import { OUTLINE, FRUIT, LEAF } from './palette.mjs';
+import { OUTLINE } from './palette.mjs';
 
 const FONT = {
   S: ['.###.', '#...#', '#....', '.###.', '....#', '#...#', '.###.'],
@@ -11,6 +10,8 @@ const FONT = {
   T: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '..#..'],
   D: ['####.', '#...#', '#...#', '#...#', '#...#', '#...#', '####.'],
   A: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+  O: ['.###.', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
+  '-': ['...', '...', '...', '###', '...', '...', '...'],
   Y: ['#...#', '#...#', '.#.#.', '..#..', '..#..', '..#..', '..#..'],
 };
 
@@ -19,14 +20,14 @@ const FILL = ['#ffffff', '#fff8ea', '#ffedcc', '#ffdca4', '#ffc67e', '#ffac62', 
 
 export function buildLogo() {
   const SCALE = 2;
-  const text = 'SWEET DAY';
-  const glyphW = 5 * SCALE;
+  const text = 'SWEET DAY-O';
+  const glyphW = (ch) => FONT[ch][0].length * SCALE;
   const spacing = 2;
   const space = 6;
   const pad = 3;
   let width = pad;
-  for (const ch of text) width += ch === ' ' ? space : glyphW + spacing;
-  width += space + 18 + pad;
+  for (const ch of text) width += ch === ' ' ? space : glyphW(ch) + spacing;
+  width += pad;
   const height = 7 * SCALE + pad * 2 + 4;
   const letters = new Img(width, height);
 
@@ -43,26 +44,8 @@ export function buildLogo() {
         letters.fillRect(x + rx * SCALE, y0 + ry * SCALE, SCALE, SCALE, FILL[ry]);
       }
     });
-    x += glyphW + spacing;
+    x += glyphW(ch) + spacing;
   }
-  x += space - spacing;
-
-  // The "O": a round orange with a leaf.
-  const cx = x + 8;
-  const cy = y0 + 7;
-  letters.shadedEllipse(cx, cy, 7.5, 7.5, FRUIT.orange, { dither: true });
-  letters.fillEllipse(cx, cy, 3, 3.2, null);
-  for (let yy = 0; yy < height; yy++)
-    for (let xx = 0; xx < width; xx++) {
-      const nx = (xx + 0.5 - cx) / 3.2;
-      const ny = (yy + 0.5 - cy) / 3.4;
-      if (nx * nx + ny * ny <= 1) letters.clear(xx, yy);
-    }
-  letters.set(cx - 4, cy - 4, FRUIT.orange[3]);
-  letters.set(cx - 5, cy - 3, FRUIT.orange[3]);
-  letters.fillRect(cx, y0 - 2, 1, 2, '#6e4529');
-  letters.paint(['.ll', 'lLl', 'll.'], { l: LEAF[3], L: LEAF[5] }, cx + 1, y0 - 3);
-
   // drop shadow + outline
   const out = new Img(width, height);
   const shadow = new Img(width, height);

@@ -1,5 +1,5 @@
 // Developer aid, enabled with `?debug` in the URL: draws every collider, the
-// water collision field and the player's hitbox.
+// water collision field and every player's hitbox.
 
 import Phaser from 'phaser';
 import type { CollisionWorld } from '../collision/CollisionWorld.ts';
@@ -35,9 +35,9 @@ export class DebugOverlay {
     this.dynamic = scene.add.graphics().setDepth(DEPTH.debug + 1);
   }
 
-  drawHitbox(r: Rect): void {
+  drawHitboxes(rects: readonly Rect[]): void {
     this.dynamic.clear();
     this.dynamic.lineStyle(1, 0xffffff, 1);
-    this.dynamic.strokeRect(r.x, r.y, r.w, r.h);
+    for (const r of rects) this.dynamic.strokeRect(r.x, r.y, r.w, r.h);
   }
 }

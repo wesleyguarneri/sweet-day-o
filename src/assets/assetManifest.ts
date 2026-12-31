@@ -2,13 +2,13 @@
 // `npm run assets` (tools/generate-assets.mjs) into public/assets/.
 
 import Phaser from 'phaser';
-import { PIP } from '../characters/characterDefs.ts';
+import { pipVariant } from '../characters/characterDefs.ts';
+import { MAX_LOCAL_PLAYERS } from '../players/playerColors.ts';
 import { TILESET } from '../world/tileset.ts';
 
 export const ASSET_KEYS = {
   tiles: TILESET.key,
   objects: 'objects',
-  pip: PIP.textureKey,
 } as const;
 
 const BASE = 'assets/';
@@ -16,5 +16,9 @@ const BASE = 'assets/';
 export function preloadAssets(load: Phaser.Loader.LoaderPlugin): void {
   load.image(ASSET_KEYS.tiles, `${BASE}tiles.png`);
   load.atlas(ASSET_KEYS.objects, `${BASE}objects.png`, `${BASE}objects.json`);
-  load.spritesheet(ASSET_KEYS.pip, `${BASE}fox.png`, { frameWidth: PIP.frameWidth, frameHeight: PIP.frameHeight });
+  // One Pip sheet per player colour.
+  for (let i = 0; i < MAX_LOCAL_PLAYERS; i++) {
+    const def = pipVariant(i);
+    load.spritesheet(def.textureKey, `${BASE}fox_${i + 1}.png`, { frameWidth: def.frameWidth, frameHeight: def.frameHeight });
+  }
 }

@@ -1,4 +1,4 @@
-// Global, engine-agnostic constants for Sweet Day O.
+// Global, engine-agnostic constants for Sweet Day-O.
 
 /** Size of one map tile (and of one tileset cell) in art pixels. */
 export const TILE_SIZE = 16;
@@ -27,10 +27,16 @@ export const DEPTH = {
   water: 4,
   decal: 5,
   objects: 10,
+  /** Above every y-sorted object (max world y is ~1200). */
+  fallingFruit: 20_000,
+  tags: 30_000,
   debug: 100_000,
 } as const;
 
 export const BACKGROUND_COLOR = '#1f3a26';
 
-/** Maximum simulation step (seconds) — prevents tunnelling after a tab stall. */
-export const MAX_FRAME_DT = 1 / 20;
+/**
+ * Longest frame (seconds) we simulate. Movement inside a frame is split into
+ * 1/60 s steps, so this only caps catch-up after a stall (e.g. a background tab).
+ */
+export const MAX_FRAME_DT = 1 / 4;

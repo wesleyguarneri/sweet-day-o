@@ -1,4 +1,4 @@
-// "Pip" — the original fox-cub character for Sweet Day O.
+// "Pip" — the original fox-cub character for Sweet Day-O.
 // Spritesheet: 16x20 frames, 8 columns (idle 0-3, walk 0-3) x 4 rows
 // (down, up, left, right). Mirrored in src/characters/characterDefs.ts.
 

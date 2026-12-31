@@ -1,4 +1,4 @@
-// The Sweet Day O master palette. Every asset draws from these ramps so the
+// The Sweet Day-O master palette. Every asset draws from these ramps so the
 // world reads as one cohesive piece of art. Ramps are ordered dark → light.
 
 export const OUTLINE = '#2b1d2e'; // warm plum-black used for object outlines
@@ -61,3 +61,13 @@ export const FLOWERS = {
   pink: ['#b8487a', '#ec7ab0', '#ffc0dc'],
   purple: ['#5a2a8a', '#8a52c4', '#c8a0f0'],
 };
+
+// Player colours (scarf + UI tag). Index 0 = player 1. Mirrored in
+// src/players/playerColors.ts.
+export const PLAYER_COLORS = [
+  { name: 'teal', s: '#3cc0b4', S: '#238a86' },
+  { name: 'red', s: '#ec5a5e', S: '#b02e3e' },
+  { name: 'yellow', s: '#f4c838', S: '#c08a18' },
+  { name: 'purple', s: '#a070e0', S: '#6c44b0' },
+  { name: 'blue', s: '#4c90ec', S: '#2a5cb4' },
+];

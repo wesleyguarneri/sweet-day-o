@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-// Generates every Sweet Day O pixel-art asset into public/assets/.
+// Generates every Sweet Day-O pixel-art asset into public/assets/.
 //   npm run assets                → write assets
 //   npm run assets -- --preview D → also write 4x-scaled previews into D
 //
 // All artwork is original and produced procedurally / from ASCII pixel art in
 // tools/pixel/. Re-running is deterministic.
 
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { encodePng } from './pixel/png.mjs';
@@ -14,6 +14,8 @@ import { Img } from './pixel/canvas.mjs';
 import { buildTileset } from './pixel/tiles.mjs';
 import { buildObjectSprites, packAtlas } from './pixel/objects.mjs';
 import { buildFoxSheet } from './pixel/fox.mjs';
+import { buildUiSprites } from './pixel/ui.mjs';
+import { PLAYER_COLORS } from './pixel/palette.mjs';
 import { buildLogo } from './pixel/logo.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -38,21 +40,25 @@ function preview(name, img, scale = 4, bg = '#6bbd4e') {
   writeFileSync(join(previewDir, name), encodePng(s.w, s.h, s.data));
 }
 
-console.log('Generating Sweet Day O assets →', outDir);
+console.log('Generating Sweet Day-O assets →', outDir);
 
 const tiles = buildTileset();
 save('tiles.png', tiles.image);
 preview('tiles.png', tiles.preview);
 
-const atlas = packAtlas(buildObjectSprites(), 'objects.png');
+const atlas = packAtlas({ ...buildObjectSprites(), ...buildUiSprites() }, 'objects.png');
 save('objects.png', atlas.image);
 writeFileSync(join(outDir, 'objects.json'), JSON.stringify(atlas.json, null, 1));
 console.log(`  objects.json     ${Object.keys(atlas.json.frames).length} frames`);
 preview('objects.png', atlas.image, 3);
 
-const fox = buildFoxSheet();
-save('fox.png', fox);
-preview('fox.png', fox, 6);
+// One fox sheet per player colour: fox_1.png … fox_5.png.
+rmSync(join(outDir, 'fox.png'), { force: true }); // pre-Phase-2 single sheet
+PLAYER_COLORS.forEach((color, i) => {
+  const fox = buildFoxSheet(color);
+  save(`fox_${i + 1}.png`, fox);
+  if (i === 0) preview('fox.png', fox, 6);
+});
 
 const logo = buildLogo();
 save('logo.png', logo);
