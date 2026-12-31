@@ -43,19 +43,18 @@ export class OnlineGame {
       this.fromGuest(from, data);
       return;
     }
-    const m = from === 0 ? readHostMessage(data) : null;
+    const m = from === this.room.host ? readHostMessage(data) : null;
     if (m) this.fromHost(m);
   }
 
   // --- host ---------------------------------------------------------------------
 
-  /** Announce a round. Guests' reports from earlier rounds are ignored from now on. */
+  /** Announce a round (the room must be locked). Guests' reports from earlier rounds are ignored from now on. */
   hostBegin(slots: number[], guards: number): void {
     this.roundId++;
     this.sentFruit = -1;
     this.sendIn = 0;
     this.shakes = [];
-    this.room.setLocked(true);
     this.room.send({ k: 'begin', round: this.roundId, slots, guards } satisfies HostMessage);
   }
 
@@ -85,7 +84,7 @@ export class OnlineGame {
       this.sentFruit = fruit.revision;
     }
     this.room.send(snapshot);
-    if (round.over) this.room.setLocked(false);
+    if (round.over) this.room.unlock();
   }
 
   private fromGuest(slot: number, data: unknown): void {

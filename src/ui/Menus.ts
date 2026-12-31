@@ -4,21 +4,24 @@
 
 import { type Outcome, ROUND_SECONDS } from '../game/Round.ts';
 import type { Settings } from '../game/settings.ts';
-import { CODE_LENGTH } from '../online/relayProtocol.ts';
+import { isTouchDevice } from '../input/touchDevice.ts';
+import { CODE_LENGTH, MAX_MEMBERS } from '../online/relayProtocol.ts';
 import { PLAYER_COLORS } from '../players/playerColors.ts';
 import { byId } from './dom.ts';
 
-export type MenuScreen = 'title' | 'settings' | 'foxes' | 'online' | 'lobby' | 'result';
-const SCREENS: readonly MenuScreen[] = ['title', 'settings', 'foxes', 'online', 'lobby', 'result'];
+export type MenuScreen = 'title' | 'settings' | 'foxes' | 'mine' | 'online' | 'lobby' | 'result';
+const SCREENS: readonly MenuScreen[] = ['title', 'settings', 'foxes', 'mine', 'online', 'lobby', 'result'];
 
 export interface MenuActions {
-  /** Start a new game with this many foxes. */
-  start(foxes: number): void;
+  /** Start a new game with this many foxes; `mine` (from 0) gets the on-screen stick on a phone. */
+  start(foxes: number, mine: number): void;
   playAgain(): void;
   toTitle(): void;
   settingsChanged(settings: Settings): void;
   createRoom(): void;
   joinRoom(code: string): void;
+  /** Change to a free player number. */
+  pickFox(slot: number): void;
   /** Host: start the first round. */
   startOnline(): void;
   leaveRoom(): void;
@@ -40,14 +43,17 @@ export interface LobbyView {
   code: string;
   members: readonly number[];
   me: number;
+  host: number;
 }
 
 export class Menus {
   private current: MenuScreen | null = null;
+  private readonly actions: MenuActions;
   private readonly codeInput = byId<HTMLInputElement>('room-code');
   private readonly guardsToggle = byId<HTMLButtonElement>('guards-toggle');
 
   constructor(settings: Settings, actions: MenuActions) {
+    this.actions = actions;
     const on = (id: string, fn: () => void) => (byId<HTMLButtonElement>(id).onclick = fn);
     on('start-game', () => this.show('foxes'));
     on('open-settings', () => this.show('settings'));
@@ -55,7 +61,14 @@ export class Menus {
     on('foxes-back', () => this.show('title'));
     on('play-again', () => actions.playAgain());
     on('to-menu', () => actions.toTitle());
-    for (const b of byId('fox-counts').querySelectorAll('button')) b.onclick = () => actions.start(Number(b.value));
+    for (const b of byId('fox-counts').querySelectorAll('button')) {
+      b.onclick = () => {
+        const foxes = Number(b.value);
+        if (foxes > 1 && isTouchDevice()) this.askMine(foxes);
+        else actions.start(foxes, 0);
+      };
+    }
+    on('mine-back', () => this.show('foxes'));
 
     on('play-online', () => this.showOnline(''));
     on('create-room', () => actions.createRoom());
@@ -108,6 +121,18 @@ export class Menus {
     return this.current === screen;
   }
 
+  /** Phone shared by several foxes: which one does the stick move? */
+  private askMine(foxes: number): void {
+    byId('mine-choices').replaceChildren(
+      ...Array.from({ length: foxes }, (_, i) => {
+        const b = foxButton(i, `P${i + 1}`);
+        b.onclick = () => this.actions.start(foxes, i);
+        return b;
+      }),
+    );
+    this.show('mine');
+  }
+
   /** The create/join screen, with a message such as why a room ended. */
   showOnline(status: string): void {
     this.codeInput.value = '';
@@ -120,22 +145,40 @@ export class Menus {
   }
 
   showLobby(view: LobbyView): void {
-    const host = view.me === 0;
+    const host = view.me === view.host;
     byId('lobby-code').textContent = view.code;
+    // The list is rebuilt, so put the highlight back where it was.
+    const focused = (document.activeElement as HTMLElement | null)?.dataset.fox;
+    const buttons = Array.from({ length: MAX_MEMBERS }, (_, slot) => {
+      const taken = view.members.includes(slot);
+      const notes = [slot === view.me ? 'you' : '', slot === view.host ? 'host' : '', taken ? '' : 'free'].filter(Boolean).join(', ');
+      const b = foxButton(slot, `P${slot + 1}${notes ? ` (${notes})` : ''}`);
+      b.disabled = taken;
+      b.classList.toggle('mine', slot === view.me);
+      b.classList.toggle('free', !taken);
+      b.onclick = () => this.actions.pickFox(slot);
+      return b;
+    });
     byId('lobby-foxes').replaceChildren(
-      ...view.members.map((slot) => {
+      ...buttons.map((b) => {
         const li = document.createElement('li');
-        const notes = [slot === view.me ? 'you' : '', slot === 0 ? 'host' : ''].filter(Boolean).join(', ');
-        li.textContent = `P${slot + 1}${notes ? ` (${notes})` : ''}`;
-        li.style.borderColor = `#${PLAYER_COLORS[slot].main.toString(16).padStart(6, '0')}`;
+        li.append(b);
         return li;
       }),
     );
-    byId('lobby-start').hidden = !host;
+    const start = byId('lobby-start');
+    start.hidden = !host;
     byId('lobby-hint').textContent = host
       ? 'Share the code, then start when everyone is here.'
-      : 'Waiting for the host to start… Any of the controls below will move your fox.';
-    if (this.current !== 'lobby') this.show('lobby');
+      : `Waiting for the host to start…${isTouchDevice() ? '' : ' Any of the controls below will move your fox.'}`;
+    const main = host ? start : byId('lobby-leave');
+    if (this.current !== 'lobby') {
+      this.show('lobby');
+      main.focus();
+    } else if (focused !== undefined) {
+      const again = buttons[Number(focused)];
+      (again.disabled ? main : again).focus();
+    }
   }
 
   showResult(r: RoundResult): void {
@@ -174,6 +217,17 @@ export class Menus {
 
   private controls(): HTMLElement[] {
     if (!this.current) return [];
-    return [...byId(`menu-${this.current}`).querySelectorAll<HTMLElement>('button:not([hidden]), input')];
+    return [...byId(`menu-${this.current}`).querySelectorAll<HTMLElement>('button:not([hidden]):not(:disabled), input')];
   }
+}
+
+/** A button in a fox's scarf colour. */
+function foxButton(index: number, text: string): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'button fox';
+  b.dataset.fox = String(index);
+  b.textContent = text;
+  b.style.setProperty('--fox', `#${PLAYER_COLORS[index].main.toString(16).padStart(6, '0')}`);
+  return b;
 }

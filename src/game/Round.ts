@@ -2,8 +2,8 @@
 // grows with the number of foxes, and have three minutes to reach it. If time
 // runs out first, the guards win.
 
-/** Fruit the team needs per fox: 50 alone, 100 for two, 150 for three… */
-export const FRUIT_GOAL_PER_PLAYER = 50;
+/** Fruit the team needs per fox: 30 alone, 60 for two, 90 for three… */
+export const FRUIT_GOAL_PER_PLAYER = 30;
 
 /** Longest a round can last (seconds). */
 export const ROUND_SECONDS = 180;

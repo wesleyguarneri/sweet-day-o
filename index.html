@@ -15,6 +15,10 @@
         <div class="row"><span class="who p3">P3</span><span class="key">IJKL</span><span class="plus">+</span><span class="key">O</span><span class="who p4">P4</span><span class="key">Num 8456</span><span class="plus">+</span><span class="key">0</span><span class="key">Gamepad</span></div>
       </div>
     </div>
+    <div id="touch" hidden>
+      <div id="stick" role="application" aria-label="Move your fox"><div id="stick-knob"></div></div>
+      <button id="shake" type="button" tabindex="-1">Shake</button>
+    </div>
     <p id="net-status" role="status" hidden>Waiting for the host…</p>
     <div id="menu" hidden>
       <div id="menu-title" class="screen" role="dialog" aria-label="Sweet Day-O menu" hidden>
@@ -37,8 +41,14 @@
           <button class="button" type="button" value="4">4</button>
           <button class="button" type="button" value="5">5</button>
         </div>
-        <p>The keyboard fits four foxes. A fifth needs a gamepad.</p>
+        <p class="no-touch">The keyboard fits four foxes. A fifth needs a gamepad.</p>
+        <p class="touch-only">The on-screen stick moves one fox. Others need a keyboard or gamepad, or their own phone through Play online.</p>
         <button id="foxes-back" class="button" type="button">Back</button>
+      </div>
+      <div id="menu-mine" class="screen card" role="dialog" aria-labelledby="mine-title" hidden>
+        <h2 id="mine-title">Which fox is yours?</h2>
+        <div id="mine-choices"></div>
+        <button id="mine-back" class="button" type="button">Back</button>
       </div>
       <div id="menu-online" class="screen card" role="dialog" aria-labelledby="online-title" hidden>
         <h2 id="online-title">Play online</h2>
@@ -54,6 +64,7 @@
       <div id="menu-lobby" class="screen card" role="dialog" aria-labelledby="lobby-title" hidden>
         <h2 id="lobby-title">Room code</h2>
         <p id="lobby-code"></p>
+        <p>Pick a free number to change which fox you are.</p>
         <ul id="lobby-foxes" aria-label="Players"></ul>
         <p id="lobby-hint" role="status"></p>
         <button id="lobby-start" class="button" type="button">Start game</button>

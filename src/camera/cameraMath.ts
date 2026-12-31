@@ -5,9 +5,9 @@ import { VIEW } from '../config/gameConfig.ts';
 import type { Spread } from '../players/groupLeash.ts';
 
 /** Whole-number zoom that shows roughly VIEW.targetWidth x targetHeight art px. */
-export function pickZoom(viewWidth: number, viewHeight: number): number {
+export function pickZoom(viewWidth: number, viewHeight: number, minZoom: number = VIEW.minZoom): number {
   const z = Math.round(Math.min(viewWidth / VIEW.targetWidth, viewHeight / VIEW.targetHeight));
-  return Math.min(VIEW.maxZoom, Math.max(VIEW.minZoom, z));
+  return Math.min(VIEW.maxZoom, Math.max(minZoom, z));
 }
 
 /** Most zoomed-out level allowed for a base zoom (keeps the art readable). */

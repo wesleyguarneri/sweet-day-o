@@ -9,6 +9,9 @@
 //
 // Online, each person controls one fox with any control set and has their own
 // screen, so foxes can go anywhere. The others are moved by their owners.
+//
+// On phones and tablets the on-screen stick belongs to one fox, chosen before
+// the round.
 
 import Phaser from 'phaser';
 import { ASSET_KEYS } from '../assets/assetManifest.ts';
@@ -19,6 +22,7 @@ import type { Vec2 } from '../collision/geometry.ts';
 import { GamepadControls } from '../input/GamepadControls.ts';
 import { KEYBOARD_SCHEMES, KeyboardControls } from '../input/KeyboardControls.ts';
 import type { PlayerControls } from '../input/PlayerControls.ts';
+import { TouchControls } from '../input/TouchControls.ts';
 import type { FruitKind } from '../fruit/fruitCatalog.ts';
 import { GUARD_TUNING } from '../guards/guardTuning.ts';
 import type { Pose } from '../online/gameProtocol.ts';
@@ -54,6 +58,7 @@ export class PlayerManager {
   private readonly world: CollisionWorld;
   private readonly spawnPoints: readonly Vec2[];
   private readonly keyboards: KeyboardControls[];
+  readonly touch = new TouchControls();
   private readonly pads = new Map<number, GamepadControls>();
   private polled: PlayerControls[] = [];
   private sharedScreen = true;
@@ -72,19 +77,26 @@ export class PlayerManager {
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.game.events.off(Phaser.Core.Events.BLUR, reset));
   }
 
-  /** Start over with `count` foxes sharing this screen. */
-  startGame(count: number): void {
+  /** Start over with `count` foxes sharing this screen; on a phone, `touchFox` gets the on-screen stick. */
+  startGame(count: number, touchFox = 0): void {
     this.clear();
     this.sharedScreen = true;
     const n = Math.min(MAX_LOCAL_PLAYERS, Math.max(1, count));
-    for (let index = 0; index < n; index++) this.add(index, this.keyboards[index] ?? null, false, n > 1);
+    for (let index = 0; index < n; index++) {
+      this.add(index, index === touchFox ? this.mainControls(index) : (this.keyboards[index] ?? null), false, n > 1);
+    }
   }
 
   /** Start over with one fox per person in an online room; `me` is ours. */
   startOnline(slots: readonly number[], me: number): void {
     this.clear();
     this.sharedScreen = false;
-    for (const slot of slots) this.add(slot, slot === me ? this.keyboards[0] : null, slot !== me, slots.length > 1);
+    for (const slot of slots) this.add(slot, slot === me ? this.mainControls(0) : null, slot !== me, slots.length > 1);
+  }
+
+  /** The stick on a phone, otherwise a keyboard set. */
+  private mainControls(keyboard: number): PlayerControls | null {
+    return this.touch.isConnected() ? this.touch : (this.keyboards[keyboard] ?? null);
   }
 
   private add(index: number, controls: PlayerControls | null, remote: boolean, tagged: boolean): void {
@@ -96,7 +108,7 @@ export class PlayerManager {
       index,
       character,
       controls,
-      claimed: false,
+      claimed: controls === this.touch,
       basket: [],
       stunned: 0,
       immune: 0,
@@ -146,7 +158,7 @@ export class PlayerManager {
     this.spread = spread;
   }
 
-  /** Every control set that exists right now (keyboard sets + connected pads). */
+  /** Every control set that exists right now (keyboard sets, connected pads, touch). */
   allControls(): PlayerControls[] {
     const gp = this.scene.input.gamepad;
     if (gp) {
@@ -154,7 +166,7 @@ export class PlayerManager {
         if (pad && pad.connected && !this.pads.has(pad.index)) this.pads.set(pad.index, new GamepadControls(gp, pad.index));
       }
     }
-    return [...this.keyboards, ...this.pads.values()];
+    return [...this.keyboards, ...this.pads.values(), this.touch];
   }
 
   /** Read every control set. Call once per frame, before anything else here. */

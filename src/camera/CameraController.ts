@@ -12,9 +12,14 @@
 import Phaser from 'phaser';
 import type { Rect, Vec2 } from '../collision/geometry.ts';
 import type { Spread } from '../players/groupLeash.ts';
+import { VIEW } from '../config/gameConfig.ts';
+import { isTouchDevice } from '../input/touchDevice.ts';
 import { GROUP_MARGIN, groupSpread, pickGroupZoom, pickZoom } from './cameraMath.ts';
 
-export { pickZoom } from './cameraMath.ts';
+/** Zoom for this window on this device. */
+export function deviceZoom(width: number, height: number): number {
+  return pickZoom(width, height, isTouchDevice() ? VIEW.touchMinZoom : VIEW.minZoom);
+}
 
 export interface CameraTarget {
   readonly x: number;
@@ -66,7 +71,7 @@ export class CameraController {
 
   /** Re-pick zoom for the current viewport size. */
   fitToViewport(width: number, height: number): void {
-    this.baseZoom = pickZoom(width, height);
+    this.baseZoom = deviceZoom(width, height);
     this.targetZoom = this.desiredZoom();
     this.zoomT = 1;
     this.camera.setZoom(this.targetZoom);

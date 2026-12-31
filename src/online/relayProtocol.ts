@@ -13,14 +13,19 @@ export type ClientMessage =
   | { t: 'create' }
   | { t: 'join'; code: string }
   | { t: 'leave' }
-  /** Host only: stop or allow new people joining. */
+  /** Change to a free player number (not during a round). */
+  | { t: 'pick'; slot: number }
+  /** Host only: stop or allow joining and changing numbers. */
   | { t: 'lock'; locked: boolean }
   /** Host → every guest; guest → host. */
   | { t: 'game'; d: unknown };
 
 export type RelayMessage =
-  | { t: 'joined'; code: string; you: number; members: number[] }
-  | { t: 'members'; members: number[] }
+  /** `you`, `host` and `members` are player numbers, counted from 0. */
+  | { t: 'joined'; code: string; you: number; host: number; members: number[] }
+  | { t: 'members'; you: number; host: number; members: number[] }
+  /** To the host: the room is locked with exactly these members. */
+  | { t: 'locked'; members: number[] }
   | { t: 'error'; reason: JoinError }
   /** The host left. */
   | { t: 'closed' }

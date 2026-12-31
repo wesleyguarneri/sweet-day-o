@@ -57,7 +57,7 @@ test('a room has a four-letter code; friends join with it in any case', async ()
   const { p, code } = await host();
   assert.match(code, new RegExp(`^[${CODE_LETTERS}]{4}$`));
   const g = await guest(code.toLowerCase());
-  assert.deepEqual(await g.next('joined'), { t: 'joined', code, you: 1, members: [0, 1] });
+  assert.deepEqual(await g.next('joined'), { t: 'joined', code, you: 1, host: 0, members: [0, 1] });
   assert.deepEqual((await p.next('members')).members, [0, 1]);
 });
 
@@ -108,6 +108,32 @@ test('a leaving guest frees a slot; a leaving host closes the room', async () =>
   p.socket.close();
   await g2.next('closed');
   assert.equal((await (await guest(code)).next('error')).reason, 'not-found');
+});
+
+test('players choose a free number before the round; the host stays the host', async () => {
+  const { p, code } = await host();
+  const g = await guest(code);
+  await g.next('joined');
+  await p.next('members');
+  await g.send({ t: 'pick', slot: 0 }); // taken
+  for (const slot of [5, -1, 1.5, 'x', null]) await g.send({ t: 'pick', slot });
+  await p.send({ t: 'pick', slot: 3 });
+  assert.deepEqual(await g.next('members'), { t: 'members', you: 1, host: 3, members: [1, 3] });
+  assert.deepEqual(await p.next('members'), { t: 'members', you: 3, host: 3, members: [1, 3] });
+  await g.send({ t: 'pick', slot: 0 });
+  assert.deepEqual(await g.next('members'), { t: 'members', you: 0, host: 3, members: [0, 3] });
+  await p.next('members');
+  await g.send({ t: 'game', d: 'hi' });
+  assert.deepEqual(await p.next('game'), { t: 'game', from: 0, d: 'hi' });
+  await p.send({ t: 'game', d: 'yo' });
+  assert.deepEqual(await g.next('game'), { t: 'game', from: 3, d: 'yo' });
+  await p.send({ t: 'lock', locked: true });
+  assert.deepEqual((await p.next('locked')).members, [0, 3]);
+  await g.send({ t: 'pick', slot: 1 }); // too late
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(g.inbox.length, 0);
+  p.socket.close();
+  await g.next('closed');
 });
 
 test('garbage is ignored, and guessing or flooding gets disconnected', async () => {

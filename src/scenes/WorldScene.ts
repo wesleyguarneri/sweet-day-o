@@ -94,12 +94,13 @@ export class WorldScene extends Phaser.Scene {
     const T = this.map.tileSize;
     this.tour = new ScenicPath(MENU_TOUR.map(([x, y]) => ({ x: x * T, y: y * T })));
     this.menus = new Menus(this.settings, {
-      start: (foxes) => this.startGame(foxes),
+      start: (foxes, mine) => this.startGame(foxes, mine),
       playAgain: () => this.playAgain(),
       toTitle: () => this.toTitle(),
       settingsChanged: saveSettings,
       createRoom: () => this.openRoom(null),
       joinRoom: (code) => this.openRoom(code),
+      pickFox: (slot) => this.online?.room.pick(slot),
       startOnline: () => this.hostRound(),
       leaveRoom: () => this.leaveRoom(''),
       typing: (active) => this.setTyping(active),
@@ -168,6 +169,7 @@ export class WorldScene extends Phaser.Scene {
     const { players, round, guards } = this;
     if (!round.outcome) return;
     players.halt();
+    players.touch.setVisible(false);
     guards.halt();
     byId('net-status').hidden = true;
     this.menus.showResult({
@@ -201,9 +203,9 @@ export class WorldScene extends Phaser.Scene {
     if (confirm) this.menus.confirm();
   }
 
-  private startGame(foxes: number): void {
+  private startGame(foxes: number, mine: number): void {
     if (!this.inMenu || this.online) return;
-    this.players.startGame(foxes);
+    this.players.startGame(foxes, mine);
     this.beginRound(this.settings.guards ? guardCount(foxes) : 0);
   }
 
@@ -221,6 +223,7 @@ export class WorldScene extends Phaser.Scene {
   private beginRound(guards: number): void {
     this.inMenu = false;
     this.menus.hide();
+    this.players.touch.setVisible(true);
     this.round.restart();
     this.fruit.reset();
     this.guards.deploy(guards);
@@ -242,6 +245,7 @@ export class WorldScene extends Phaser.Scene {
   /** Empty the orchard and go back to the panning view. */
   private clearGame(): void {
     this.inMenu = true;
+    this.players.touch.setVisible(false);
     byId('net-status').hidden = true;
     this.registry.set(HUD_REGISTRY_KEY, null);
     this.cameraController.setTargets([]);
@@ -259,6 +263,7 @@ export class WorldScene extends Phaser.Scene {
     this.menus.setOnlineStatus('Connecting…');
     const room = new OnlineRoom(code, {
       changed: () => this.roomChanged(),
+      locked: () => this.beginHosting(),
       message: (from, data) => {
         this.online?.receive(from, data);
         if (!this.inMenu && this.round.over && !room.isHost && !this.menus.showing('result')) this.endRound();
@@ -280,7 +285,7 @@ export class WorldScene extends Phaser.Scene {
     const room = this.online?.room;
     if (!room) return;
     if (this.inMenu) {
-      this.menus.showLobby({ code: room.code, members: room.members, me: room.me });
+      this.menus.showLobby({ code: room.code, members: room.members, me: room.me, host: room.host });
       return;
     }
     if (!room.isHost || this.round.over) return;
@@ -293,9 +298,14 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  /** Host: close the room first, so everyone in it is in the round with the number they chose. */
   private hostRound(): void {
+    if (this.online?.room.isHost) this.online.room.lock();
+  }
+
+  private beginHosting(): void {
     const online = this.online;
-    if (!online?.room.isHost) return;
+    if (!online) return;
     const slots = online.room.members;
     const guards = this.settings.guards ? guardCount(slots.length) : 0;
     online.hostBegin(slots, guards);
@@ -349,7 +359,7 @@ export class WorldScene extends Phaser.Scene {
       },
       get online() {
         const room = scene.online?.room;
-        return room ? { code: room.code, me: room.me, members: room.members, stale: scene.online?.stale } : null;
+        return room ? { code: room.code, me: room.me, host: room.host, members: room.members, stale: scene.online?.stale } : null;
       },
       get inMenu() {
         return scene.inMenu;

@@ -15,6 +15,8 @@ export const VIEW = {
   targetWidth: 360,
   targetHeight: 250,
   minZoom: 1,
+  /** Phones: anything smaller is too tiny to see. */
+  touchMinZoom: 2,
   maxZoom: 8,
 } as const;
 

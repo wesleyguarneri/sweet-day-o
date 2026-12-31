@@ -18,7 +18,8 @@ const HEARTBEAT_MS = 20_000;
 interface Room {
   code: string;
   locked: boolean;
-  /** Slot → connection. Slot 0 is the host. */
+  host: Client;
+  /** Player number (from 0) → connection. */
   members: Map<number, Client>;
 }
 
@@ -43,12 +44,19 @@ export function attachRelay(server: Server): { rooms: ReadonlyMap<string, unknow
   };
   const slots = (room: Room) => [...room.members.keys()].sort((a, b) => a - b);
 
+  /** Tell everyone (but `except`) who is in the room. */
+  const announce = (room: Room, except?: Client) => {
+    for (const m of room.members.values()) {
+      if (m !== except) send(m, { t: 'members', you: m.slot, host: room.host.slot, members: slots(room) });
+    }
+  };
+
   const leave = (c: Client) => {
     const room = c.room;
     if (!room) return;
     c.room = null;
     room.members.delete(c.slot);
-    if (c.slot === 0) {
+    if (c === room.host) {
       // The game runs on the host's computer, so the room ends with them.
       rooms.delete(room.code);
       for (const m of room.members.values()) {
@@ -57,15 +65,15 @@ export function attachRelay(server: Server): { rooms: ReadonlyMap<string, unknow
       }
       return;
     }
-    for (const m of room.members.values()) send(m, { t: 'members', members: slots(room) });
+    announce(room);
   };
 
   const enter = (c: Client, room: Room, slot: number) => {
     c.room = room;
     c.slot = slot;
     room.members.set(slot, c);
-    send(c, { t: 'joined', code: room.code, you: slot, members: slots(room) });
-    for (const m of room.members.values()) if (m !== c) send(m, { t: 'members', members: slots(room) });
+    send(c, { t: 'joined', code: room.code, you: slot, host: room.host.slot, members: slots(room) });
+    announce(room, c);
   };
 
   const create = (c: Client) => {
@@ -74,7 +82,7 @@ export function attachRelay(server: Server): { rooms: ReadonlyMap<string, unknow
     let code: string;
     do code = Array.from({ length: CODE_LENGTH }, () => CODE_LETTERS[randomInt(CODE_LETTERS.length)]).join('');
     while (rooms.has(code));
-    const room: Room = { code, locked: false, members: new Map() };
+    const room: Room = { code, locked: false, host: c, members: new Map() };
     rooms.set(code, room);
     enter(c, room, 0);
   };
@@ -94,6 +102,16 @@ export function attachRelay(server: Server): { rooms: ReadonlyMap<string, unknow
     enter(c, room, slot);
   };
 
+  const pick = (c: Client, slot: unknown) => {
+    const room = c.room;
+    if (!room || room.locked || typeof slot !== 'number' || !Number.isInteger(slot)) return;
+    if (slot < 0 || slot >= MAX_MEMBERS || room.members.has(slot)) return;
+    room.members.delete(c.slot);
+    c.slot = slot;
+    room.members.set(slot, c);
+    announce(room);
+  };
+
   const receive = (c: Client, text: string) => {
     let m: ClientMessage;
     try {
@@ -105,15 +123,14 @@ export function attachRelay(server: Server): { rooms: ReadonlyMap<string, unknow
     if (m.t === 'create') create(c);
     else if (m.t === 'join') join(c, typeof m.code === 'string' ? m.code : '');
     else if (m.t === 'leave') leave(c);
-    else if (m.t === 'lock' && c.room && c.slot === 0) c.room.locked = m.locked === true;
-    else if (m.t === 'game' && c.room) {
+    else if (m.t === 'pick') pick(c, m.slot);
+    else if (m.t === 'lock' && c.room?.host === c) {
+      c.room.locked = m.locked === true;
+      if (c.room.locked) send(c, { t: 'locked', members: slots(c.room) });
+    } else if (m.t === 'game' && c.room) {
       const out: RelayMessage = { t: 'game', from: c.slot, d: m.d };
-      if (c.slot !== 0) {
-        const host = c.room.members.get(0);
-        if (host) send(host, out);
-        return;
-      }
-      for (const [slot, member] of c.room.members) if (slot !== 0) send(member, out);
+      if (c !== c.room.host) send(c.room.host, out);
+      else for (const member of c.room.members.values()) if (member !== c) send(member, out);
     }
   };
 

@@ -2,7 +2,7 @@
 
 A 2D pixel-art orchard game, built one milestone at a time.
 
-**Current milestone — Phase 5: Online rooms.** One to five foxes work together to gather fruit (50
+**Current milestone — Phase 5: Online rooms.** One to five foxes work together to gather fruit (30
 per fox) before three minutes run out, while computer-controlled wolf guards hunt them through an
 orchard of hedge lanes and alleys. Play on one screen, or online in a private room with a 4-letter
 code. There are no pressure plates or carrying limits yet.
@@ -24,10 +24,13 @@ npm run dev        # http://localhost:5173
 | P4 | Numpad 8 4 5 6 (or 2), Num Lock on | Numpad 0 |
 | Any fox nobody is using | Gamepad stick or d-pad | A (bottom button) |
 
-- **Menus:** use the mouse, or any control set: move to choose, shake to confirm.
+- **Phones and tablets:** a control stick (bottom left) moves your fox and a **Shake** button (bottom
+  right) shakes trees. Held sideways, they sit at the left and right edges. They appear only on
+  touch devices, during a round. If several foxes share the phone, you choose which is yours first.
+- **Menus:** use the mouse or touch, or any control set: move to choose, shake to confirm.
 - **Starting:** choose **Start game**, then how many foxes are playing. The keyboard fits four; a
   fifth needs a gamepad. Someone playing alone can use any control set.
-- **Goal:** 50 fruit per fox, all together, within 3 minutes. If time runs out, the guards win.
+- **Goal:** 30 fruit per fox, all together, within 3 minutes. If time runs out, the guards win.
 - **Guards:** one for 1–2 foxes, two for 3–4, three for 5. They stand still for the first 5 seconds.
   A caught fox drops all its fruit on the ground, where any fox can pick it up again, and can't be
   caught again for 3.5 seconds. Guards can't see through hedges or buildings.
@@ -46,7 +49,8 @@ npm run dev        # http://localhost:5173
 
 1. One person chooses **Play online → Create a room** and shares the 4-letter code.
 2. Up to four friends choose **Play online**, enter the code and press **Join**.
-3. The host starts the game, and **Play again** starts another round with everyone in the room.
+3. Everyone can tap a free number (P1–P5) in the room to choose which fox they are.
+4. The host starts the game, and **Play again** starts another round with everyone in the room.
 
 Each person controls one fox with any of the controls above and has their own camera, so foxes can
 split up. Friends can join between rounds, not during one. The host's Settings decide whether there
@@ -136,7 +140,7 @@ src/
     Character.ts             motor + MovementSource + animated sprite
     CharacterAnimations.ts   idle/walk × 4 directions
     movement.ts              pure maths: normalisation, acceleration, facing
-  input/                     PlayerControls interface, keyboard control sets, gamepads
+  input/                     PlayerControls interface, keyboard control sets, gamepads, touch stick
   camera/                    group-framing follow camera + engine-free zoom maths
   ui/HudScene.ts             clock, team goal bar + per-player fruit counters
   ui/Menus.ts                title, settings, fox count and result screens

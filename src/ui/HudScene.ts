@@ -7,7 +7,7 @@
 
 import Phaser from 'phaser';
 import { ASSET_KEYS } from '../assets/assetManifest.ts';
-import { pickZoom } from '../camera/CameraController.ts';
+import { deviceZoom } from '../camera/CameraController.ts';
 import { type Round, teamGoal } from '../game/Round.ts';
 import type { PlayerManager } from '../players/PlayerManager.ts';
 import { PLAYER_COLORS } from '../players/playerColors.ts';
@@ -57,19 +57,24 @@ export class HudScene extends Phaser.Scene {
 
   private redraw(state: HudState): void {
     const manager = state.players;
-    const zoom = Math.max(1, Math.min(4, pickZoom(this.scale.width, this.scale.height)));
+    const zoom = Math.max(1, Math.min(4, deviceZoom(this.scale.width, this.scale.height)));
     const cam = this.cameras.main;
     cam.setZoom(zoom);
     // With zoom, the camera's view is width/zoom wide; anchor it at (0, 0).
     cam.setScroll(-(cam.width - cam.width / zoom) / 2, -(cam.height - cam.height / zoom) / 2);
     const viewW = Math.floor(this.scale.width / zoom);
 
-    this.drawGoal(state, viewW, zoom);
+    const panelW = (digits: string) => 4 + 13 + 2 + 8 + 1 + digits.length * 4 + 3;
+    const counts = manager.players.map((p) => String(p.basket.length));
+    const panelsLeft = viewW - MARGIN - Math.max(0, ...counts.map(panelW));
+    const goalRight = this.drawGoal(state, viewW, panelsLeft, zoom);
+    // On the narrowest screens the players go below the team panel.
+    const top = goalRight + GAP > panelsLeft ? MARGIN + PANEL_H + GAP : MARGIN;
     manager.players.forEach((p, row) => {
-      const digits = String(p.basket.length);
-      const w = 4 + 13 + 2 + 8 + 1 + digits.length * 4 + 3;
+      const digits = counts[row];
+      const w = panelW(digits);
       const x = viewW - MARGIN - w;
-      const y = MARGIN + row * (PANEL_H + GAP);
+      const y = top + row * (PANEL_H + GAP);
       const color = PLAYER_COLORS[p.index];
       const g = this.add.graphics();
       g.fillStyle(0x2b1d2e, 0.82).fillRect(x, y, w, PANEL_H);
@@ -83,17 +88,17 @@ export class HudScene extends Phaser.Scene {
     });
   }
 
-  /** Team panel: clock, fruit icon, "gathered/goal" and a progress bar. */
-  private drawGoal({ players: manager, round, guards }: HudState, viewW: number, zoom: number): void {
+  /** Team panel: clock, fruit icon, "gathered/goal" and a progress bar. Returns its right edge. */
+  private drawGoal({ players: manager, round, guards }: HudState, viewW: number, panelsLeft: number, zoom: number): number {
     const total = manager.teamFruit;
     const goal = teamGoal(manager.players.length);
     const text = `${total}/${goal}`;
     const clock = `${Math.floor(round.secondsLeft / 60)}:${String(round.secondsLeft % 60).padStart(2, '0')}`;
     const clockW = clock.length * 4 + 5;
     const w = 4 + clockW + 8 + 2 + text.length * 4 + 4 + BAR_W + 4;
-    // Centred, but never under the page's logo in narrow windows.
+    // Centred if there's room beside the players, but never under the page's logo.
     const logoRight = document.querySelector('.logo img')?.getBoundingClientRect().right ?? 0;
-    const x = Math.max(Math.round((viewW - w) / 2), Math.ceil(logoRight / zoom) + MARGIN);
+    const x = Math.max(Math.min(Math.round((viewW - w) / 2), panelsLeft - GAP - w), Math.ceil(logoRight / zoom) + MARGIN);
     const y = MARGIN;
     const g = this.add.graphics();
     g.fillStyle(0x2b1d2e, 0.82).fillRect(x, y, w, PANEL_H);
@@ -120,6 +125,7 @@ export class HudScene extends Phaser.Scene {
       this.root.add(this.add.image(gx + 4, gy + 2, ASSET_KEYS.objects, 'guard_icon').setOrigin(0, 0));
       this.drawText(String(round.guardHoldLeft), gx + 15, gy + 3, 0xff6a5e);
     }
+    return x + w;
   }
 
   private drawText(text: string, x: number, y: number, tint = 0xffffff): void {

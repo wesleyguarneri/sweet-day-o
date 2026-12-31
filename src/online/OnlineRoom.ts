@@ -7,6 +7,8 @@ export type RoomEnd = JoinError | 'unreachable' | 'host-left' | 'lost';
 export interface RoomEvents {
   /** Joined, or somebody came or went. */
   changed(): void;
+  /** Host: nobody can join or change number now; start the round. */
+  locked(): void;
   message(from: number, data: unknown): void;
   /** The room is gone, or could not be joined. Never fires after leave(). */
   ended(reason: RoomEnd): void;
@@ -20,12 +22,14 @@ function relayUrl(): string {
 
 export class OnlineRoom {
   code = '';
-  /** This player's slot; also their fox. The host is slot 0. */
+  /** This player's number (from 0); also their fox. */
   me = -1;
+  host = -1;
   members: number[] = [];
   private readonly socket: WebSocket;
   private readonly events: RoomEvents;
   private done = false;
+  private locking = false;
 
   /** Opens a new room, or joins the one with `code`. */
   constructor(code: string | null, events: RoomEvents) {
@@ -41,16 +45,28 @@ export class OnlineRoom {
   }
 
   get isHost(): boolean {
-    return this.me === 0;
+    return this.joined && this.me === this.host;
   }
 
   send(data: unknown): void {
     this.post({ t: 'game', d: data });
   }
 
-  /** Host only: may new people join right now? */
-  setLocked(locked: boolean): void {
-    this.post({ t: 'lock', locked });
+  /** Change to a free player number; `changed` follows if it worked. */
+  pick(slot: number): void {
+    this.post({ t: 'pick', slot });
+  }
+
+  /** Host: close the room for a round. `locked` follows once it is. */
+  lock(): void {
+    if (this.locking) return;
+    this.locking = true;
+    this.post({ t: 'lock', locked: true });
+  }
+
+  /** Host: let people join again. */
+  unlock(): void {
+    this.post({ t: 'lock', locked: false });
   }
 
   leave(): void {
@@ -67,14 +83,17 @@ export class OnlineRoom {
     const m = JSON.parse(text) as RelayMessage;
     switch (m.t) {
       case 'joined':
-        this.code = m.code;
+      case 'members':
+        if (m.t === 'joined') this.code = m.code;
         this.me = m.you;
+        this.host = m.host;
         this.members = m.members;
         this.events.changed();
         break;
-      case 'members':
+      case 'locked':
+        this.locking = false;
         this.members = m.members;
-        this.events.changed();
+        this.events.locked();
         break;
       case 'game':
         this.events.message(m.from, m.d);
