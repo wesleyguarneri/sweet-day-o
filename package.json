@@ -1,0 +1,22 @@
+{
+  "name": "sweet-day-o",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Sweet Day O — a 2D pixel-art orchard game (Phase 1: world map and character movement)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "assets": "node tools/generate-assets.mjs",
+    "test": "node --test \"tests/**/*.test.ts\""
+  },
+  "dependencies": {
+    "phaser": "^4.3.0"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

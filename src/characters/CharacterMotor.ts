@@ -1,0 +1,83 @@
+// The simulation half of a character: position, velocity, facing and
+// collision. Rendering lives in Character.ts. Keeping this engine-free means
+// the same motor can later run for remote players or on a server.
+
+import type { CollisionWorld } from '../collision/CollisionWorld.ts';
+import type { Rect, Vec2 } from '../collision/geometry.ts';
+import { type Direction, approach, facingFor, normalizeIntent } from './movement.ts';
+
+export interface MotorConfig {
+  /** Top speed in px/s. */
+  speed: number;
+  /** Acceleration toward the desired velocity (px/s²). */
+  acceleration: number;
+  /** Deceleration when there is no input (px/s²). */
+  deceleration: number;
+  /** Collision box at the feet, relative to the feet anchor point. */
+  hitbox: Rect;
+}
+
+export interface MotorState {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  facing: Direction;
+  moving: boolean;
+}
+
+/** Below this speed (px/s) a character counts as standing still. */
+const MOVING_EPSILON = 4;
+
+export class CharacterMotor {
+  x: number;
+  y: number;
+  vx = 0;
+  vy = 0;
+  facing: Direction = 'down';
+  moving = false;
+  readonly config: MotorConfig;
+  private readonly world: CollisionWorld;
+
+  constructor(world: CollisionWorld, config: MotorConfig, x: number, y: number) {
+    this.world = world;
+    this.config = config;
+    this.x = x;
+    this.y = y;
+  }
+
+  hitboxAt(x = this.x, y = this.y): Rect {
+    const h = this.config.hitbox;
+    return { x: x + h.x, y: y + h.y, w: h.w, h: h.h };
+  }
+
+  /**
+   * Advance the simulation by `dt` seconds with a desired movement direction
+   * (any length; it is normalised to at most 1).
+   */
+  step(intentX: number, intentY: number, dt: number): void {
+    const intent = normalizeIntent(intentX, intentY);
+    const hasInput = intent.x !== 0 || intent.y !== 0;
+    const target: Vec2 = { x: intent.x * this.config.speed, y: intent.y * this.config.speed };
+    const rate = hasInput ? this.config.acceleration : this.config.deceleration;
+    const v = approach({ x: this.vx, y: this.vy }, target, rate, dt);
+
+    const result = this.world.move(this.hitboxAt(), v.x * dt, v.y * dt);
+    this.x += result.dx;
+    this.y += result.dy;
+    // Kill velocity into walls so we do not "stick" with stored momentum.
+    // A corner nudge counts as progress, so keep the velocity in that case.
+    this.vx = result.blockedX && Math.abs(result.dx) < 1e-6 && Math.abs(result.dy) < 1e-6 ? 0 : v.x;
+    this.vy = result.blockedY && Math.abs(result.dy) < 1e-6 && Math.abs(result.dx) < 1e-6 ? 0 : v.y;
+
+    const actualSpeed = dt > 0 ? Math.hypot(result.dx, result.dy) / dt : 0;
+    // Face where the player is *trying* to go — feels responsive even when
+    // pushing against a wall.
+    if (hasInput) this.facing = facingFor(intent.x, intent.y, this.facing);
+    this.moving = hasInput && actualSpeed > MOVING_EPSILON;
+  }
+
+  snapshot(): MotorState {
+    return { x: this.x, y: this.y, vx: this.vx, vy: this.vy, facing: this.facing, moving: this.moving };
+  }
+}
