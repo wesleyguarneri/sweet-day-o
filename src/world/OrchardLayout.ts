@@ -19,6 +19,7 @@ import { MAP_HEIGHT_TILES, MAP_WIDTH_TILES, TILE_SIZE } from '../config/gameConf
 import { MapBuilder } from './MapBuilder.ts';
 import type { MapData } from './MapData.ts';
 import type { ObjectKind } from './objectCatalog.ts';
+import { plantHedges } from './hedges.ts';
 import { hash2 } from './rng.ts';
 import { grassTile, meadowTile } from './tileset.ts';
 
@@ -46,12 +47,14 @@ export function buildOrchardMap(): MapData {
   placePearPond(b);
   placeMeadow(b);
   placePeachOrangeOrchard(b);
+  placeTownHouses(b);
   b.commitFences();
   placeForestEdge(b);
   placeHedgesAndRocks(b);
+  placeSpawns(b);
+  plantHedges(b, ROADS.map((road) => road.points), { x0: 6, y0: 7, x1: 90, y1: 65 });
   scatterFlora(b);
   paintGrass(b);
-  placeSpawns(b);
 
   return b.finish('orchard', 'Sweet Day Orchard');
 }
@@ -72,21 +75,25 @@ function defineRegions(b: MapBuilder): void {
 
 // --- terrain -----------------------------------------------------------------------
 
+const R = 1.15;
+const ROADS: { points: [number, number][]; radius: number }[] = [
+  // Main roads out of the plaza.
+  { points: [[48, 33], [48.5, 29], [47, 24.5], [45.5, 20.5], [45, 17.5]], radius: R }, // north → farm
+  { points: [[44, 37], [38, 37.5], [32, 36], [26, 35.5], [20, 36.5], [14.5, 34.5], [13, 30], [15.5, 27], [17.5, 24.5], [17.5, 21], [18, 17.4]], radius: R }, // west → woodlot → apple orchard
+  { points: [[52, 37], [58, 37.5], [64, 36.5], [70, 37.5], [75, 37], [80, 35.6]], radius: R }, // east → keeper's hut
+  { points: [[48, 27], [54, 25.5], [60, 23.5], [65, 21.5], [69, 19.5], [73, 18.5]], radius: R * 0.95 }, // NE → cherry grove
+  { points: [[51.5, 40.5], [56, 44], [61, 47], [66, 49.3], [72, 49.6], [78, 50], [78, 56], [78.5, 64]], radius: R }, // SE → peach & orange
+  { points: [[48, 41], [47.5, 46], [46, 51], [47, 55]], radius: R * 0.95 }, // south → meadow
+  { points: [[31, 36], [31.5, 42], [30.5, 48], [29, 54], [26, 58.6], [22.5, 59]], radius: R * 0.9 }, // to the pond dock
+];
+
 function paintTerrain(b: MapBuilder): void {
-  const R = 1.15;
   // Village green plaza: cobbles ringed by packed dirt.
   b.ellipse('dirt', PLAZA.x, PLAZA.y, 5.8, 5.0);
   b.ellipse('cobble', PLAZA.x, PLAZA.y, 4.6, 3.9);
 
-  // Main roads out of the plaza.
-  b.path('dirt', [[48, 33], [48.5, 29], [47, 24.5], [45.5, 20.5], [45, 17.5]], R); // north → farm
-  b.path('dirt', [[44, 37], [38, 37.5], [32, 36], [26, 35.5], [20, 36.5], [14.5, 34.5], [13, 30], [15.5, 27], [17.5, 24.5], [17.5, 21], [18, 17.4]], R); // west → woodlot → apple orchard
-  b.path('dirt', [[52, 37], [58, 37.5], [64, 36.5], [70, 37.5], [75, 37], [80, 35.6]], R); // east → keeper's hut
-  b.path('dirt', [[48, 27], [54, 25.5], [60, 23.5], [65, 21.5], [69, 19.5], [73, 18.5]], R * 0.95); // NE → cherry grove
-  b.path('dirt', [[51.5, 40.5], [56, 44], [61, 47], [66, 49.3], [72, 49.6], [78, 50], [78, 56], [78.5, 64]], R); // SE → peach & orange
-  b.path('dirt', [[48, 41], [47.5, 46], [46, 51], [47, 55]], R * 0.95); // south → meadow
+  for (const road of ROADS) b.path('dirt', road.points, road.radius);
   b.ellipse('dirt', 47, 56, 2.2, 1.6);
-  b.path('dirt', [[31, 36], [31.5, 42], [30.5, 48], [29, 54], [26, 58.6], [22.5, 59]], R * 0.9); // to the pond dock
 
   // Farmyard and garden approach.
   b.ellipse('dirt', 45, 15.8, 8.5, 1.9);
@@ -115,8 +122,12 @@ function paintTerrain(b: MapBuilder): void {
 }
 
 function reserveOpenSpace(b: MapBuilder): void {
-  // The central clearing stays open for future multiplayer play.
-  b.reserve(38, 30, 58, 45);
+  // The plaza stays open; everything around it is lanes.
+  b.reserve(42, 32, 55, 42);
+  // The guards' post outside the keeper's hut.
+  b.reserve(70, 36, 83, 39.5);
+  // The keeper's flower garden.
+  b.reserve(83, 36, 90, 42);
   // Farmyard, orchard lanes and gateways.
   b.reserve(36, 14, 54, 18);
   b.reserve(10, 16, 28, 18.6);
@@ -140,6 +151,17 @@ function placeVillageGreen(b: MapBuilder): void {
     const y = PLAZA.y + Math.sin(a) * 6.2 + 0.5;
     b.place(ring[i % ring.length], x, y);
   }
+}
+
+/** Rows of cottages with alleys between them, on either side of the plaza. */
+function placeTownHouses(b: MapBuilder): void {
+  const houses: [number, number][] = [
+    [37.5, 25], [41.5, 25], [37.5, 29.5], [41.5, 29.5], // north-west rows
+    [54, 30], [58, 30], [54, 22], // north-east
+    [62, 41.5], [66, 41.5], [66, 32], // Keeper's street
+    [35.5, 42.5], [39.5, 47.5], [43, 47.5], [51.5, 47.5], // south
+  ];
+  houses.forEach(([x, y], i) => b.place(i % 2 ? 'cottage_blue' : 'cottage_red', x, y, { margin: 8 }));
 }
 
 function placeFarmstead(b: MapBuilder): void {
@@ -355,8 +377,9 @@ function paintGrass(b: MapBuilder): void {
 }
 
 function placeSpawns(b: MapBuilder): void {
-  // Index 0 is the single-player start (south edge of the plaza, facing the
-  // village green); the rest are ready for future multiplayer.
+  // One per fox. Index 0 is player 1, at the south edge of the plaza.
   const pts: [number, number][] = [[48, 40.4], [45, 39.6], [51, 39.6], [44.6, 36.2], [51.4, 36.2]];
   for (const [x, y] of pts) b.spawnPoints.push({ x: b.px(x), y: b.px(y) });
+  // Guards start outside the keeper's hut.
+  for (const [x, y] of [[76, 38], [79, 38], [73, 38]]) b.guardPosts.push({ x: b.px(x), y: b.px(y) });
 }

@@ -67,6 +67,11 @@ export class Character {
     this.syncSprite();
   }
 
+  destroy(): void {
+    this.sprite.destroy();
+    this.tag?.destroy();
+  }
+
   /** Stop on the spot and stand idle. */
   halt(): void {
     this.teleport(this.motor.x, this.motor.y);

@@ -1,0 +1,84 @@
+// The wolf guards in the world: sprites and movement for each GuardBrain, and
+// the check for whether one has caught a fox.
+
+import type Phaser from 'phaser';
+import { ASSET_KEYS } from '../assets/assetManifest.ts';
+import { Character } from '../characters/Character.ts';
+import { WOLF_GUARD } from '../characters/characterDefs.ts';
+import type { CollisionWorld } from '../collision/CollisionWorld.ts';
+import type { Vec2 } from '../collision/geometry.ts';
+import { DEPTH } from '../config/gameConfig.ts';
+import { type FoxInfo, GuardBrain, type GuardWorld } from './GuardBrain.ts';
+import { GUARD_TUNING } from './guardTuning.ts';
+
+interface Guard {
+  readonly character: Character;
+  readonly brain: GuardBrain;
+  readonly alert: Phaser.GameObjects.Image;
+}
+
+const MAX_SUBSTEP = 1 / 60;
+
+export class GuardSquad {
+  readonly guards: Guard[] = [];
+  private readonly scene: Phaser.Scene;
+  private readonly collision: CollisionWorld;
+  private readonly world: GuardWorld;
+  private readonly posts: readonly Vec2[];
+
+  constructor(scene: Phaser.Scene, collision: CollisionWorld, world: GuardWorld, posts: readonly Vec2[]) {
+    this.scene = scene;
+    this.collision = collision;
+    this.world = world;
+    this.posts = posts;
+  }
+
+  /** Put `count` fresh guards at their posts (0 removes them all). */
+  deploy(count: number): void {
+    for (const g of this.guards) {
+      g.character.destroy();
+      g.alert.destroy();
+    }
+    this.guards.length = 0;
+    for (const post of this.posts.slice(0, count)) {
+      const character = new Character(this.scene, WOLF_GUARD, this.collision, post.x, post.y);
+      const brain = new GuardBrain(this.world);
+      const top = WOLF_GUARD.motor.speed;
+      character.setMovementSource({ getMovement: () => ({ x: brain.velocity.x / top, y: brain.velocity.y / top }) });
+      const alert = this.scene.add.image(0, 0, ASSET_KEYS.objects, 'alert').setOrigin(0.5, 1).setDepth(DEPTH.tags).setVisible(false);
+      this.guards.push({ character, brain, alert });
+    }
+  }
+
+  /** Move every guard. Returns the ids of foxes caught during this frame. */
+  update(dt: number, foxes: readonly FoxInfo[]): number[] {
+    const caught = new Set<number>();
+    const steps = Math.max(1, Math.ceil(dt / MAX_SUBSTEP - 1e-9));
+    for (let s = 0; s < steps; s++) {
+      for (const g of this.guards) {
+        const others = this.guards.filter((o) => o !== g).map((o) => o.brain.targetId);
+        const free = foxes.map((f) => (caught.has(f.id) ? { ...f, immune: true } : f));
+        g.brain.update(dt / steps, g.character, free, others);
+        g.character.update(dt / steps);
+        if (g.brain.state === 'gloat') continue;
+        const hit = free.find((f) => !f.immune && Math.hypot(f.x - g.character.x, f.y - g.character.y) <= GUARD_TUNING.catchRadius);
+        if (!hit) continue;
+        caught.add(hit.id);
+        g.brain.caught();
+      }
+    }
+    for (const g of this.guards) {
+      g.alert.setVisible(g.brain.state === 'chase');
+      g.alert.setPosition(Math.round(g.character.x), Math.round(g.character.y) - WOLF_GUARD.anchor.y - 1);
+    }
+    return [...caught];
+  }
+
+  /** Stand still (the round is over). */
+  halt(): void {
+    for (const g of this.guards) {
+      g.character.halt();
+      g.alert.setVisible(false);
+    }
+  }
+}

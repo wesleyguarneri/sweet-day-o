@@ -14,6 +14,8 @@ export interface PlayerControls extends MovementSource {
   actionPressed(): boolean;
   /** True on the frame any of this control set's buttons went down. */
   anyPressed(): boolean;
+  /** Menu step this frame: 1 = down/right was just pressed, -1 = up/left, 0 = neither. */
+  menuStep(): number;
   /** False once the device is gone (unplugged gamepad). */
   isConnected(): boolean;
 }

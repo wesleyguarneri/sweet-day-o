@@ -431,6 +431,37 @@ function butterfly(color, frame) {
   });
 }
 
+// --- hedges -------------------------------------------------------------------
+
+/** A clipped hedge block (16x24): leafy top, darker front. mask as for fences. */
+function hedge(mask) {
+  const img = new Img(16, 24);
+  const [n, e, s, w] = [mask & 1, mask & 2, mask & 4, mask & 8];
+  for (let y = 0; y < 24; y++) {
+    for (let x = 0; x < 16; x++) {
+      // Leaf clumps: an offset 4x4 pattern that tiles across blocks.
+      const cx = (x + (((y >> 2) & 1) ? 2 : 0)) & 3;
+      const cy = y & 3;
+      const front = y >= 16;
+      let tone = front ? 1 : 3;
+      if (cy === 0 && cx < 2) tone++;
+      if (cy === 3 || cx === 3) tone--;
+      if (y === 16) tone = 0;
+      img.set(x, y, LEAF[tone]);
+    }
+  }
+  if (!n) { img.hline(0, 15, 1, LEAF[5]); img.hline(0, 15, 0, OUTLINE); }
+  if (!w) { img.vline(0, 0, 23, OUTLINE); img.vline(1, 2, 14, LEAF[4]); }
+  if (!e) { img.vline(15, 0, 23, OUTLINE); img.vline(14, 2, 14, LEAF[2]); }
+  if (!s) img.hline(0, 15, 23, OUTLINE);
+  for (const [open, x, y, ix] of [[!n && !w, 0, 0, 1], [!n && !e, 15, 0, 14], [!s && !w, 0, 23, 1], [!s && !e, 15, 23, 14]]) {
+    if (!open) continue;
+    img.clear(x, y);
+    img.set(ix, y === 0 ? 1 : 22, OUTLINE);
+  }
+  return img;
+}
+
 // --- fences -------------------------------------------------------------------
 
 /** mask bits: N=1, E=2, S=4, W=8 */
@@ -958,6 +989,7 @@ export function buildObjectSprites() {
   s.lilypad_flower = lilyPad(true);
   for (const c of ['white', 'yellow', 'pink']) for (const f of [0, 1]) s[`butterfly_${c}_${f}`] = butterfly(c, f);
   for (let m = 0; m < 16; m++) s[`fence_${m}`] = fence(m);
+  for (let m = 0; m < 16; m++) s[`hedge_${m}`] = hedge(m);
   s.cottage_red = cottage(ROOF_RED);
   s.cottage_blue = cottage(ROOF_BLUE);
   s.barn = barn();

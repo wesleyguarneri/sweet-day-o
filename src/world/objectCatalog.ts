@@ -61,6 +61,14 @@ const FENCES = Object.fromEntries(
   Array.from({ length: 16 }, (_, m) => [`fence_${m}`, def(`fence_${m}`, 16, 16, 8, 15, 'fence', fenceColliders(m))]),
 );
 
+/** Hedge blocks fill their tile; a little of the back edge can be walked behind. */
+const HEDGES = Object.fromEntries(
+  Array.from({ length: 16 }, (_, m) => [
+    `hedge_${m}`,
+    def(`hedge_${m}`, 16, 24, 8, 23, 'hedge', m & 1 ? [r(-8, -15, 16, 16)] : [r(-8, -11, 16, 12)]),
+  ]),
+);
+
 export const OBJECTS = {
   // Fruit trees (32x40). Only the trunk is solid.
   tree_apple: def('tree_apple', 32, 40, 16, 37, 'tree', FRUIT_TREE_BOX),
@@ -135,6 +143,7 @@ export const OBJECTS = {
   dock_post: def('dock_post', 16, 16, 8, 14, 'prop'),
 
   ...FENCES,
+  ...HEDGES,
 } satisfies Record<string, ObjectDef>;
 
 export type ObjectKind = keyof typeof OBJECTS;
@@ -151,6 +160,10 @@ export function worldColliders(kind: ObjectKind, x: number, y: number, flipX = f
     w: c.w,
     h: c.h,
   }));
+}
+
+export function hedgeKind(mask: number): ObjectKind {
+  return `hedge_${mask & 15}` as ObjectKind;
 }
 
 export function fenceKind(mask: number): ObjectKind {

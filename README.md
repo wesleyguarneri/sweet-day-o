@@ -2,11 +2,10 @@
 
 A 2D pixel-art orchard game, built one milestone at a time.
 
-**Current milestone — Phase 3: Game loop.** The foxes work together to gather fruit: 50 for one fox,
-plus 50 for each extra fox. Reach the goal to win, then play again. Up to five players share one
-screen in a hand-laid-out 96×72-tile orchard, each as Pip the fox cub in their own scarf colour.
-Shake fruit trees, then walk over the fallen fruit to collect it. There are
-no hunters, pressure plates or carrying limits yet.
+**Current milestone — Phase 4: Wolf guards.** One to five foxes share a screen and work together to
+gather fruit (50 per fox) before three minutes run out, while computer-controlled wolf guards hunt
+them through an orchard of hedge lanes and alleys. A caught fox drops everything it carries. There
+are no pressure plates or carrying limits yet.
 
 ## Running
 
@@ -17,22 +16,23 @@ npm run dev        # http://localhost:5173
 
 ### Controls
 
-| Player | Move | Shake a tree |
-| ------ | ---- | ------------ |
-| P1 (always present) | W A S D | Space |
-| Join with arrows | ↑ ← ↓ → | Enter |
-| Join with IJKL | I J K L | O |
-| Join with numpad (Num Lock on) | 8 4 5 6 (or 2) | 0 |
-| Join with a gamepad | Left stick or d-pad | A (bottom button) |
+| Fox | Move | Shake a tree |
+| --- | ---- | ------------ |
+| P1 | W A S D | Space |
+| P2 | ↑ ← ↓ → | Enter |
+| P3 | I J K L | O |
+| P4 | Numpad 8 4 5 6 (or 2), Num Lock on | Numpad 0 |
+| Any fox nobody is using | Gamepad stick or d-pad | A (bottom button) |
 
-- **Joining:** press any key of an unused control set, or any input on a gamepad. Up to 5 players.
-  Each new player appears next to the group.
-- **Start menu:** click **Start game** or press any shake button. The camera drifts around the map
-  until then (it stays still if your system asks for reduced motion).
-- **Goal:** the bar at the top shows the team's fruit and the goal. A fox joining mid-round raises
-  the goal by 50.
-- **Play again:** after a win, press any shake button or click **Play again**. The same players
-  start over with empty counters and full trees.
+- **Menus:** use the mouse, or any control set: move to choose, shake to confirm.
+- **Starting:** choose **Start game**, then how many foxes are playing. The keyboard fits four; a
+  fifth needs a gamepad. Someone playing alone can use any control set.
+- **Goal:** 50 fruit per fox, all together, within 3 minutes. If time runs out, the guards win.
+- **Guards:** one for 1–2 foxes, two for 3–4, three for 5. They stand still for the first 5 seconds.
+  A caught fox drops all its fruit on the ground, where any fox can pick it up again, and can't be
+  caught again for 3.5 seconds. Guards can't see through hedges or buildings.
+- **Settings:** guards can be switched off. The choice is remembered in the browser.
+- **After a round:** play again with the same foxes, or go back to the menu.
 - **Shaking:** stand next to a fruit tree's trunk and press your shake button. Up to 2 fruit fall.
   The same tree can be shaken again after 0.6 s.
 - **Collecting:** walk over fruit on the ground. If several players are close, the nearest one gets
@@ -47,7 +47,7 @@ Other scripts:
 ```bash
 npm run build      # type-check + production build into dist/
 npm run preview    # serve the production build
-npm test           # unit tests (movement, collision, map, leash, camera zoom, fruit, round, menu tour)
+npm test           # unit tests (movement, collision, map, leash, camera zoom, fruit, round, guards, menu tour)
 npm run typecheck
 npm run assets     # regenerate all pixel art into public/assets/
 ```
@@ -76,20 +76,27 @@ src/
     MapData.ts               engine-agnostic map format (regions, spawn points…)
     TerrainField.ts          dual-grid terrain + shoreline-accurate point test
     objectCatalog.ts         every object: atlas frame, anchor, hitboxes, layer
+    hedges.ts                hedge lanes that never seal anything off
     MapRenderer.ts           tilemap layers (animated water) + y-sorted sprites
     worldCollision.ts        MapData → CollisionWorld
     AmbientLife.ts           butterflies (cosmetic)
     DebugOverlay.ts          ?debug visualisation
   collision/                 CollisionWorld (spatial hash, water field, sliding)
   players/
-    PlayerManager.ts         joining, control sets, colours, tags, per-player fruit counts
+    PlayerManager.ts         control sets, colours, tags, baskets, being caught
     groupLeash.ts            keeps the group close enough to share the screen
     playerColors.ts          the five player colours
-  game/Round.ts              engine-free round rules: team goal, win, restart
+  game/                      engine-free round rules (goal, clock, outcome) + saved settings
+  guards/
+    GuardBrain.ts            engine-free AI: patrol, chase, search
+    NavGrid.ts               A* pathfinding
+    GuardSquad.ts            guard sprites, movement and catching foxes
+    guardTuning.ts           speeds, sight range, timings
   fruit/
     FruitSystem.ts           hanging/falling/ground fruit sprites, shaking, pickup
     FruitTreeState.ts        engine-free tree state (spots, cooldown, regrowth)
     fruitCatalog.ts          fruit kinds, spots on each tree, tuning values
+    scatter.ts               where a caught fox's fruit lands
     landing.ts               picks landing spots a fox can actually reach
   characters/
     characterDefs.ts         Pip's data + one variant per player colour
@@ -99,9 +106,8 @@ src/
     movement.ts              pure maths: normalisation, acceleration, facing
   input/                     PlayerControls interface, keyboard control sets, gamepads
   camera/                    group-framing follow camera + engine-free zoom maths
-  ui/HudScene.ts             team goal bar + per-player fruit counters
-  ui/StartMenu.ts            title menu shown on load
-  ui/WinDialog.ts            congratulations and play-again prompt
+  ui/HudScene.ts             clock, team goal bar + per-player fruit counters
+  ui/Menus.ts                title, settings, fox count and result screens
 tools/                       pixel-art generator (PNG encoder, palette, sprites)
 tests/                       node:test unit tests (run directly by Node's type stripping)
 public/assets/               generated art (committed)

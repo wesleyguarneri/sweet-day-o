@@ -5,7 +5,7 @@
 import { CollisionWorld } from '../collision/CollisionWorld.ts';
 import { type Rect, type Vec2, containsPoint, intersects } from '../collision/geometry.ts';
 import { type MapData, type MapRegion, type PlacedObject, type TerrainLayerId, TERRAIN_LAYERS } from './MapData.ts';
-import { type ObjectKind, fenceKind, objectDef, worldColliders } from './objectCatalog.ts';
+import { type ObjectKind, fenceKind, hedgeKind, objectDef, worldColliders } from './objectCatalog.ts';
 import { Rng } from './rng.ts';
 import { TerrainField } from './TerrainField.ts';
 
@@ -30,12 +30,14 @@ export class MapBuilder {
   readonly walkableOverrides: Rect[] = [];
   readonly regions: MapRegion[] = [];
   readonly spawnPoints: Vec2[] = [];
+  readonly guardPosts: Vec2[] = [];
   /** Areas where scattered (non-forced) solids may not be placed. */
   readonly reserved: Rect[] = [];
   readonly grass: Uint16Array;
   private readonly solids: CollisionWorld;
   private readonly decorTiles: Uint8Array;
   private readonly fenceCells = new Set<number>();
+  private readonly hedgeCells = new Set<number>();
 
   constructor(widthTiles: number, heightTiles: number, tileSize: number, seed: number) {
     this.w = widthTiles;
@@ -200,6 +202,48 @@ export class MapBuilder {
     this.fenceCells.clear();
   }
 
+  // --- hedges ------------------------------------------------------------------------
+
+  addHedge(x: number, y: number): void {
+    this.hedgeCells.add(y * this.w + x);
+  }
+
+  hasHedge(x: number, y: number): boolean {
+    return this.hedgeCells.has(y * this.w + x);
+  }
+
+  /** Is any part of tile (x, y) reserved as open space? */
+  isReserved(x: number, y: number): boolean {
+    const tile = this.tileRect(x, y, x + 1, y + 1);
+    return this.reserved.some((r) => intersects(r, tile));
+  }
+
+  /** Turn hedge cells into connected hedge objects, dropping clumps smaller than `minCells`. */
+  commitHedges(minCells = 1): void {
+    const checked = new Set<number>();
+    for (const first of [...this.hedgeCells]) {
+      if (checked.has(first)) continue;
+      checked.add(first);
+      const clump = [first];
+      for (let k = 0; k < clump.length; k++) {
+        const i = clump[k];
+        for (const j of [i - 1, i + 1, i - this.w, i + this.w]) {
+          if (!this.hedgeCells.has(j) || checked.has(j)) continue;
+          checked.add(j);
+          clump.push(j);
+        }
+      }
+      if (clump.length < minCells) for (const i of clump) this.hedgeCells.delete(i);
+    }
+    for (const i of this.hedgeCells) {
+      const x = i % this.w;
+      const y = Math.floor(i / this.w);
+      const mask =
+        (this.hasHedge(x, y - 1) ? 1 : 0) | (this.hasHedge(x + 1, y) ? 2 : 0) | (this.hasHedge(x, y + 1) ? 4 : 0) | (this.hasHedge(x - 1, y) ? 8 : 0);
+      this.placePx(hedgeKind(mask), this.px(x) + this.T / 2, this.px(y) + this.T - 1, { force: true });
+    }
+  }
+
   // --- misc --------------------------------------------------------------------------
 
   region(id: string, name: string, kind: MapRegion['kind'], x0: number, y0: number, x1: number, y1: number): void {
@@ -229,6 +273,7 @@ export class MapBuilder {
       blockers: this.blockers,
       walkableOverrides: this.walkableOverrides,
       spawnPoints: this.spawnPoints,
+      guardPosts: this.guardPosts,
       regions: this.regions,
     };
   }

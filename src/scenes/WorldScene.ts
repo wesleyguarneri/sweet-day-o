@@ -1,25 +1,27 @@
-// The explorable orchard: composes map rendering, collision, local players,
-// fruit and the camera. Game logic lives in the modules it wires together.
+// The orchard: composes map rendering, collision, foxes, fruit, guards, the
+// camera and menus, and steps the game between menu, round and result. Game logic lives in the modules it wires together.
 
 import Phaser from 'phaser';
 import { CameraController } from '../camera/CameraController.ts';
 import { ScenicPath } from '../camera/scenicPath.ts';
-import { PIP } from '../characters/characterDefs.ts';
+import { PIP, WOLF_GUARD } from '../characters/characterDefs.ts';
 import type { CollisionWorld } from '../collision/CollisionWorld.ts';
 import { MAX_FRAME_DT } from '../config/gameConfig.ts';
 import { FruitSystem } from '../fruit/FruitSystem.ts';
-import { Round, teamGoal } from '../game/Round.ts';
+import { Round, guardCount, teamGoal } from '../game/Round.ts';
+import { loadSettings, saveSettings } from '../game/settings.ts';
+import { GuardSquad } from '../guards/GuardSquad.ts';
+import { NavGrid } from '../guards/NavGrid.ts';
 import type { MovementSource } from '../input/MovementSource.ts';
 import { PlayerManager } from '../players/PlayerManager.ts';
-import { HUD_REGISTRY_KEY } from '../ui/HudScene.ts';
-import { StartMenu } from '../ui/StartMenu.ts';
-import { WinDialog } from '../ui/WinDialog.ts';
+import { HUD_REGISTRY_KEY, type HudState } from '../ui/HudScene.ts';
+import { Menus } from '../ui/Menus.ts';
 import { AmbientLife } from '../world/AmbientLife.ts';
 import { DebugOverlay } from '../world/DebugOverlay.ts';
 import { type MapData, mapPixelBounds } from '../world/MapData.ts';
 import { MapRenderer } from '../world/MapRenderer.ts';
 import { buildOrchardMap, MENU_TOUR } from '../world/OrchardLayout.ts';
-import { buildCollisionWorld } from '../world/worldCollision.ts';
+import { buildCollisionWorld, buildSightWorld } from '../world/worldCollision.ts';
 
 /** How fast the camera drifts over the map behind the start menu (px/s). */
 const MENU_PAN_SPEED = 36;
@@ -33,8 +35,9 @@ export class WorldScene extends Phaser.Scene {
   private ambient!: AmbientLife;
   private debug: DebugOverlay | null = null;
   private readonly round = new Round();
-  private winDialog!: WinDialog;
-  private menu!: StartMenu;
+  private readonly settings = loadSettings();
+  private menus!: Menus;
+  private guards!: GuardSquad;
   private inMenu = true;
   private tour!: ScenicPath;
   private tourDistance = 0;
@@ -53,23 +56,35 @@ export class WorldScene extends Phaser.Scene {
     this.fruit = new FruitSystem(this, this.map, this.collision, renderer.objectImages, PIP.motor.hitbox);
 
     this.players = new PlayerManager(this, this.collision, this.map.spawnPoints);
-    this.players.addFirstPlayer();
 
     this.cameraController = new CameraController(this.cameras.main, mapPixelBounds(this.map));
-    this.cameraController.setTargets(this.players.players.map((p) => p.character));
     this.cameraController.fitToViewport(this.scale.width, this.scale.height);
-    this.cameraController.snap();
     this.players.setSpread(this.cameraController.maxSpread());
     this.scale.on(Phaser.Scale.Events.RESIZE, this.onResize, this);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this));
 
     this.ambient = new AmbientLife(this, this.map);
-    this.winDialog = new WinDialog(() => this.playAgain());
+    this.guards = new GuardSquad(
+      this,
+      this.collision,
+      {
+        nav: new NavGrid(this.collision, WOLF_GUARD.motor.hitbox),
+        sight: buildSightWorld(this.map),
+        patrolPoints: this.fruit.trees.map((t) => t.trunk),
+        random: Math.random,
+      },
+      this.map.guardPosts,
+    );
 
     const T = this.map.tileSize;
     this.tour = new ScenicPath(MENU_TOUR.map(([x, y]) => ({ x: x * T, y: y * T })));
-    this.menu = new StartMenu(() => this.startGame());
-    this.menu.show();
+    this.menus = new Menus(this.settings, {
+      start: (foxes) => this.startGame(foxes),
+      playAgain: () => this.playAgain(),
+      toTitle: () => this.toTitle(),
+      settingsChanged: saveSettings,
+    });
+    this.menus.show('title');
 
     const params = new URLSearchParams(window.location.search);
     if (params.has('debug')) this.debug = new DebugOverlay(this, this.collision);
@@ -80,63 +95,106 @@ export class WorldScene extends Phaser.Scene {
     // Clamp dt so a stalled tab can't produce a huge step through obstacles.
     const dt = Math.min(deltaMs / 1000, MAX_FRAME_DT);
 
-    if (this.inMenu) {
-      this.updateMenu(dt);
-      return;
-    }
-
-    const before = this.players.players.length;
-    const shakers = this.players.update(dt, this.round.won);
-    if (this.round.acceptsRestart && this.players.anyActionPressed()) this.playAgain();
-    if (this.players.players.length !== before) {
-      this.cameraController.setTargets(this.players.players.map((p) => p.character));
-    }
-
-    const collectors = this.players.players.map((p) => p.character);
-    const positions = collectors.map((c) => ({ x: c.x, y: c.y }));
-    for (const p of shakers) this.fruit.shake({ x: p.character.x, y: p.character.y }, positions);
-    // Once the round is won, fruit stays where it is and the counts are final.
-    for (const pick of this.fruit.update(dt, this.round.won ? [] : collectors)) {
-      this.players.addFruit(this.players.players[pick.collector]);
-    }
-    if (this.round.update(dt, this.players.teamFruit, this.players.players.length)) {
-      this.winDialog.show(this.players.teamFruit, this.players.players.length);
-    }
-
-    this.cameraController.update(dt);
+    this.players.poll();
+    if (this.inMenu) this.updateMenu(dt);
+    else if (this.round.over) this.updateResult(dt);
+    else this.updateRound(dt);
     this.ambient.update(dt);
-    this.debug?.drawHitboxes(this.players.players.map((p) => p.character.motor.hitboxAt()));
+    this.debug?.drawHitboxes(
+      [...this.players.players, ...this.guards.guards].map((c) => c.character.motor.hitboxAt()),
+    );
   }
 
-  /** Behind the menu: the camera tours the map and the foxes wait. */
-  private updateMenu(dt: number): void {
-    this.players.update(dt, true);
-    if (this.players.anyActionPressed()) {
-      this.startGame();
-      return;
+  private updateRound(dt: number): void {
+    const shakers = this.players.update(dt);
+    const foxes = this.players.players;
+    const positions = foxes.map((p) => ({ x: p.character.x, y: p.character.y }));
+    for (const p of shakers) this.fruit.shake(positions[foxes.indexOf(p)], positions);
+
+    if (this.round.guardHoldLeft === 0) {
+      const seen = foxes.map((p) => ({ id: p.index, x: p.character.x, y: p.character.y, immune: p.immune > 0 }));
+      for (const id of this.guards.update(dt, seen)) {
+        const fox = foxes[id];
+        this.fruit.spill({ x: fox.character.x, y: fox.character.y }, this.players.catchFox(fox));
+      }
     }
+
+    const collectors = foxes.filter((p) => p.noPickup === 0);
+    for (const pick of this.fruit.update(dt, collectors.map((p) => p.character))) {
+      this.players.addFruit(collectors[pick.collector], pick.kind);
+    }
+
+    const outcome = this.round.update(dt, this.players.teamFruit, foxes.length);
+    if (outcome) {
+      this.players.halt();
+      this.guards.halt();
+      this.menus.showResult({
+        outcome,
+        fruit: this.players.teamFruit,
+        goal: teamGoal(foxes.length),
+        foxes: foxes.length,
+        guards: this.guards.guards.length > 0,
+      });
+    }
+    this.cameraController.update(dt);
+  }
+
+  /** The round is over: everyone stands still while the prompt is up. */
+  private updateResult(dt: number): void {
+    this.fruit.update(dt, []);
+    this.round.update(dt, 0, 1);
+    this.cameraController.update(dt);
+    if (this.round.acceptsInput) this.useMenuInput();
+  }
+
+  /** Behind the menu: the camera tours the empty orchard. */
+  private updateMenu(dt: number): void {
     if (!this.reducedMotion.matches) this.tourDistance += MENU_PAN_SPEED * dt;
     this.cameraController.lookAt(this.tour.pointAt(this.tourDistance));
-    this.ambient.update(dt);
+    this.useMenuInput();
   }
 
-  private startGame(): void {
+  private useMenuInput(): void {
+    const { step, confirm } = this.players.menuInput();
+    if (step !== 0) this.menus.moveFocus(step);
+    if (confirm) this.menus.confirm();
+  }
+
+  private startGame(foxes: number): void {
     if (!this.inMenu) return;
     this.inMenu = false;
-    this.menu.hide();
-    this.cameraController.snap();
-    // The HUD draws nothing until it is given the players.
-    this.registry.set(HUD_REGISTRY_KEY, this.players);
+    this.players.startGame(foxes);
+    this.cameraController.setTargets(this.players.players.map((p) => p.character));
+    this.beginRound();
   }
 
-  /** Start the next round with the same players. */
+  /** Another round with the same foxes. */
   private playAgain(): void {
-    if (!this.round.won) return;
-    this.winDialog.hide();
+    if (this.inMenu || !this.round.over) return;
+    this.players.resetRound();
+    this.beginRound();
+  }
+
+  private beginRound(): void {
+    this.menus.hide();
     this.round.restart();
     this.fruit.reset();
-    this.players.resetRound();
+    const guards = this.settings.guards ? guardCount(this.players.players.length) : 0;
+    this.guards.deploy(guards);
     this.cameraController.snap();
+    this.registry.set(HUD_REGISTRY_KEY, { players: this.players, round: this.round, guards } satisfies HudState);
+  }
+
+  private toTitle(): void {
+    if (this.inMenu || !this.round.over) return;
+    this.inMenu = true;
+    this.registry.set(HUD_REGISTRY_KEY, null);
+    this.cameraController.setTargets([]);
+    this.players.clear();
+    this.guards.deploy(0);
+    this.round.restart();
+    this.fruit.reset();
+    this.menus.show('title');
   }
 
   private onResize(size: Phaser.Structs.Size): void {
@@ -156,8 +214,9 @@ export class WorldScene extends Phaser.Scene {
       get players() {
         return scene.players.players.map((p) => ({
           index: p.index,
-          controls: p.controls.id,
-          fruit: p.fruit,
+          controls: p.controls?.id ?? null,
+          fruit: p.basket.length,
+          immune: p.immune,
           anim: p.character.sprite.anims.currentAnim?.key ?? null,
           texture: p.character.sprite.texture.key,
           tag: p.character.tagFrame,
@@ -169,11 +228,21 @@ export class WorldScene extends Phaser.Scene {
       },
       get round() {
         const n = scene.players.players.length;
-        return { won: scene.round.won, total: scene.players.teamFruit, goal: teamGoal(n) };
+        const { outcome, elapsed, over, acceptsInput } = scene.round;
+        return { outcome, elapsed, over, acceptsInput, total: scene.players.teamFruit, goal: teamGoal(n) };
+      },
+      setElapsed(seconds: number) {
+        scene.round.elapsed = seconds;
+      },
+      get guards() {
+        return scene.guards.guards.map((g) => ({ state: g.brain.state, target: g.brain.targetId, ...g.character.motor.snapshot() }));
+      },
+      moveGuard(x: number, y: number, index = 0) {
+        scene.guards.guards[index]?.character.teleport(x, y);
       },
       addFruit(amount: number, index = 0) {
         const p = player(index);
-        if (p) scene.players.addFruit(p, amount);
+        if (p) for (let i = 0; i < amount; i++) scene.players.addFruit(p, 'apple');
       },
       get camera() {
         const c = scene.cameras.main;

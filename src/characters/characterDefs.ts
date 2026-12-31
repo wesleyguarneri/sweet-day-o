@@ -1,6 +1,7 @@
-// Data describing each playable character. Only Pip exists for now (in five
-// scarf colours, one per local player); future characters are new entries.
+// Data describing each character: Pip the fox (in five scarf colours, one per
+// local player) and the wolf guard.
 
+import { GUARD_TUNING } from '../guards/guardTuning.ts';
 import type { MotorConfig } from './CharacterMotor.ts';
 import type { Direction } from './movement.ts';
 
@@ -43,6 +44,18 @@ export const PIP: CharacterDef = {
     // feet-sized box: 10 x 6 px centred on the feet
     hitbox: { x: -5, y: -5, w: 10, h: 6 },
   },
+};
+
+/** A computer-controlled wolf in a guard's uniform. `speed` is its dash speed. */
+export const WOLF_GUARD: CharacterDef = {
+  ...PIP,
+  id: 'guard',
+  displayName: 'Guard',
+  textureKey: 'guard',
+  frameHeight: 28,
+  anchor: { x: 8, y: 26 },
+  walkFrameRate: 9,
+  motor: { ...PIP.motor, speed: GUARD_TUNING.dashSpeed, acceleration: 700 },
 };
 
 /** Pip wearing player `index`'s scarf colour (index 0..4 → fox_1..fox_5.png). */

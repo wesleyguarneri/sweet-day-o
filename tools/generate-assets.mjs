@@ -14,6 +14,7 @@ import { Img } from './pixel/canvas.mjs';
 import { buildTileset } from './pixel/tiles.mjs';
 import { buildObjectSprites, packAtlas } from './pixel/objects.mjs';
 import { buildFoxSheet } from './pixel/fox.mjs';
+import { buildGuardSheet } from './pixel/guard.mjs';
 import { buildUiSprites } from './pixel/ui.mjs';
 import { PLAYER_COLORS } from './pixel/palette.mjs';
 import { buildLogo } from './pixel/logo.mjs';
@@ -59,6 +60,10 @@ PLAYER_COLORS.forEach((color, i) => {
   save(`fox_${i + 1}.png`, fox);
   if (i === 0) preview('fox.png', fox, 6);
 });
+
+const guard = buildGuardSheet();
+save('guard.png', guard);
+preview('guard.png', guard, 6);
 
 const logo = buildLogo();
 save('logo.png', logo);

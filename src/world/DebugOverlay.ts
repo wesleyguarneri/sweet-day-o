@@ -13,6 +13,7 @@ const TAG_COLORS: Record<string, number> = {
   fence: 0xffc040,
   prop: 0xff60ff,
   plant: 0x60ffc0,
+  hedge: 0x00ff90,
   boundary: 0xff0000,
 };
 

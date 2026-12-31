@@ -3,6 +3,9 @@ import type { Vec2 } from '../collision/geometry.ts';
 import { applyDeadzone } from './deadzone.ts';
 import type { PlayerControls } from './PlayerControls.ts';
 
+/** The stick counts as a menu step beyond this tilt. */
+const MENU_TILT = 0.5;
+
 /** Left stick or d-pad to move, A (bottom face button) to shake. */
 export class GamepadControls implements PlayerControls {
   readonly id: string;
@@ -14,6 +17,8 @@ export class GamepadControls implements PlayerControls {
   private actionEdge = false;
   private anyEdge = false;
   private move: Vec2 = { x: 0, y: 0 };
+  private tilt = 0;
+  private step = 0;
 
   constructor(plugin: Phaser.Input.Gamepad.GamepadPlugin, index: number) {
     this.plugin = plugin;
@@ -32,6 +37,7 @@ export class GamepadControls implements PlayerControls {
     if (!pad) {
       this.move = { x: 0, y: 0 };
       this.actionEdge = this.anyEdge = this.wasAction = this.wasAny = false;
+      this.tilt = this.step = 0;
       return;
     }
     const dx = (pad.right ? 1 : 0) - (pad.left ? 1 : 0);
@@ -43,6 +49,14 @@ export class GamepadControls implements PlayerControls {
     this.anyEdge = any && !this.wasAny;
     this.wasAction = action;
     this.wasAny = any;
+    const main = Math.abs(this.move.y) > Math.abs(this.move.x) ? this.move.y : this.move.x;
+    const tilt = Math.abs(main) > MENU_TILT ? Math.sign(main) : 0;
+    this.step = tilt !== this.tilt ? tilt : 0;
+    this.tilt = tilt;
+  }
+
+  menuStep(): number {
+    return this.step;
   }
 
   getMovement(): Vec2 {

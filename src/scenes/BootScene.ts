@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { preloadAssets } from '../assets/assetManifest.ts';
 import { registerCharacterAnimations } from '../characters/CharacterAnimations.ts';
-import { pipVariant } from '../characters/characterDefs.ts';
+import { WOLF_GUARD, pipVariant } from '../characters/characterDefs.ts';
 import { MAX_LOCAL_PLAYERS } from '../players/playerColors.ts';
 
 /** Loads all assets and registers shared animations, then starts the world. */
@@ -20,6 +20,7 @@ export class BootScene extends Phaser.Scene {
 
   create(): void {
     for (let i = 0; i < MAX_LOCAL_PLAYERS; i++) registerCharacterAnimations(this.anims, pipVariant(i));
+    registerCharacterAnimations(this.anims, WOLF_GUARD);
     this.scene.start('World');
     this.scene.launch('Hud');
   }

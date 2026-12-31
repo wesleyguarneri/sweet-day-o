@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Sweet Day-O — a 2D pixel-art orchard game (Phase 3: cooperative fruit-gathering game loop)",
+  "description": "Sweet Day-O — a 2D pixel-art orchard game (Phase 4: wolf guards)",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

@@ -44,6 +44,8 @@ export interface MapData {
   walkableOverrides: Rect[];
   /** Spawn points in world px; index 0 is the single-player start. */
   spawnPoints: Vec2[];
+  /** Where guards start, in the order they are used. */
+  guardPosts: Vec2[];
   regions: MapRegion[];
 }
 

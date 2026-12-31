@@ -1,5 +1,6 @@
 // Minimal heads-up display, drawn in its own scene on top of the world: the
-// team's progress toward the shared fruit goal at the top, and
+// clock and the team's progress toward the shared fruit goal at the top, a
+// countdown until the guards move, and
 // one small panel per local player in the top-right corner — their tag and
 // how many fruit they've collected. Scaled by the same whole-number factor
 // as the world so it stays pixel-crisp.
@@ -7,11 +8,22 @@
 import Phaser from 'phaser';
 import { ASSET_KEYS } from '../assets/assetManifest.ts';
 import { pickZoom } from '../camera/CameraController.ts';
-import { teamGoal } from '../game/Round.ts';
+import { type Round, teamGoal } from '../game/Round.ts';
 import type { PlayerManager } from '../players/PlayerManager.ts';
 import { PLAYER_COLORS } from '../players/playerColors.ts';
 
-export const HUD_REGISTRY_KEY = 'playerManager';
+export const HUD_REGISTRY_KEY = 'hud';
+
+/** What the HUD shows; nothing is drawn while the registry holds null. */
+export interface HudState {
+  readonly players: PlayerManager;
+  readonly round: Round;
+  /** Guards in this round (0 when they are switched off). */
+  readonly guards: number;
+}
+
+/** The clock turns red for the last stretch (seconds). */
+const HURRY_SECONDS = 30;
 
 const PANEL_H = 13;
 const GAP = 2;
@@ -19,8 +31,8 @@ const MARGIN = 4;
 const BAR_W = 60;
 
 export class HudScene extends Phaser.Scene {
-  private shownVersion = -1;
-  private shownSize = '';
+  /** Everything the last drawing depended on (cheap dirty check). */
+  private shown = '';
   private root!: Phaser.GameObjects.Container;
 
   constructor() {
@@ -33,15 +45,18 @@ export class HudScene extends Phaser.Scene {
   }
 
   update(): void {
-    const players = this.registry.get(HUD_REGISTRY_KEY) as PlayerManager | undefined;
-    const size = `${this.scale.width}x${this.scale.height}`;
-    if (!players || (players.version === this.shownVersion && size === this.shownSize)) return;
-    this.shownVersion = players.version;
-    this.shownSize = size;
-    this.redraw(players);
+    const state = this.registry.get(HUD_REGISTRY_KEY) as HudState | null | undefined;
+    const key = state
+      ? [state.players.version, state.round.secondsLeft, state.round.guardHoldLeft, state.guards, this.scale.width, this.scale.height].join()
+      : '';
+    if (key === this.shown) return;
+    this.shown = key;
+    this.root.removeAll(true);
+    if (state) this.redraw(state);
   }
 
-  private redraw(manager: PlayerManager): void {
+  private redraw(state: HudState): void {
+    const manager = state.players;
     const zoom = Math.max(1, Math.min(4, pickZoom(this.scale.width, this.scale.height)));
     const cam = this.cameras.main;
     cam.setZoom(zoom);
@@ -49,10 +64,9 @@ export class HudScene extends Phaser.Scene {
     cam.setScroll(-(cam.width - cam.width / zoom) / 2, -(cam.height - cam.height / zoom) / 2);
     const viewW = Math.floor(this.scale.width / zoom);
 
-    this.root.removeAll(true);
-    this.drawGoal(manager, viewW, zoom);
+    this.drawGoal(state, viewW, zoom);
     manager.players.forEach((p, row) => {
-      const digits = String(p.fruit);
+      const digits = String(p.basket.length);
       const w = 4 + 13 + 2 + 8 + 1 + digits.length * 4 + 3;
       const x = viewW - MARGIN - w;
       const y = MARGIN + row * (PANEL_H + GAP);
@@ -65,18 +79,18 @@ export class HudScene extends Phaser.Scene {
       // Tag (13x11, drawn without its pointer area clipped).
       this.root.add(this.add.image(x + 4, y + 1, ASSET_KEYS.objects, `tag_${p.index + 1}`).setOrigin(0, 0));
       this.root.add(this.add.image(x + 4 + 13 + 2, y + 3, ASSET_KEYS.objects, 'fruit_apple').setOrigin(0, 0));
-      [...digits].forEach((d, i) => {
-        this.root.add(this.add.image(x + 4 + 13 + 2 + 8 + 1 + i * 4, y + 3, ASSET_KEYS.objects, `digit_${d}`).setOrigin(0, 0));
-      });
+      this.drawText(digits, x + 4 + 13 + 2 + 8 + 1, y + 3);
     });
   }
 
-  /** Team panel: fruit icon, "gathered/goal" and a progress bar. */
-  private drawGoal(manager: PlayerManager, viewW: number, zoom: number): void {
+  /** Team panel: clock, fruit icon, "gathered/goal" and a progress bar. */
+  private drawGoal({ players: manager, round, guards }: HudState, viewW: number, zoom: number): void {
     const total = manager.teamFruit;
     const goal = teamGoal(manager.players.length);
     const text = `${total}/${goal}`;
-    const w = 4 + 8 + 2 + text.length * 4 + 4 + BAR_W + 4;
+    const clock = `${Math.floor(round.secondsLeft / 60)}:${String(round.secondsLeft % 60).padStart(2, '0')}`;
+    const clockW = clock.length * 4 + 5;
+    const w = 4 + clockW + 8 + 2 + text.length * 4 + 4 + BAR_W + 4;
     // Centred, but never under the page's logo in narrow windows.
     const logoRight = document.querySelector('.logo img')?.getBoundingClientRect().right ?? 0;
     const x = Math.max(Math.round((viewW - w) / 2), Math.ceil(logoRight / zoom) + MARGIN);
@@ -92,10 +106,26 @@ export class HudScene extends Phaser.Scene {
       g.fillStyle(0xc08a18, 1).fillRect(barX, y + 8, filled, 1);
     }
     this.root.add(g);
-    this.root.add(this.add.image(x + 4, y + 3, ASSET_KEYS.objects, 'fruit_apple').setOrigin(0, 0));
+    this.drawText(clock, x + 4, y + 3, round.secondsLeft <= HURRY_SECONDS ? 0xff6a5e : 0xffffff);
+    this.root.add(this.add.image(x + 4 + clockW, y + 3, ASSET_KEYS.objects, 'fruit_apple').setOrigin(0, 0));
+    this.drawText(text, x + 14 + clockW, y + 3);
+
+    // Guards still at their post: count down to when they set off.
+    if (guards > 0 && round.guardHoldLeft > 0) {
+      const gx = x + Math.round(w / 2) - 12;
+      const gy = y + PANEL_H + GAP;
+      const panel = this.add.graphics();
+      panel.fillStyle(0x2b1d2e, 0.82).fillRect(gx, gy, 24, PANEL_H);
+      this.root.add(panel);
+      this.root.add(this.add.image(gx + 4, gy + 2, ASSET_KEYS.objects, 'guard_icon').setOrigin(0, 0));
+      this.drawText(String(round.guardHoldLeft), gx + 15, gy + 3, 0xff6a5e);
+    }
+  }
+
+  private drawText(text: string, x: number, y: number, tint = 0xffffff): void {
+    const names: Record<string, string> = { '/': 'slash', ':': 'colon' };
     [...text].forEach((ch, i) => {
-      const frame = ch === '/' ? 'digit_slash' : `digit_${ch}`;
-      this.root.add(this.add.image(x + 14 + i * 4, y + 3, ASSET_KEYS.objects, frame).setOrigin(0, 0));
+      this.root.add(this.add.image(x + i * 4, y, ASSET_KEYS.objects, `digit_${names[ch] ?? ch}`).setOrigin(0, 0).setTint(tint));
     });
   }
 }

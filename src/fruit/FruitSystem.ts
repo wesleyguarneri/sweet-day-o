@@ -16,6 +16,7 @@ import type { MapData } from '../world/MapData.ts';
 import { objectDef } from '../world/objectCatalog.ts';
 import { FRUIT_SPRITE, FRUIT_TUNING, type FruitKind, fruitFrame, fruitOfTree, fruitSpots } from './fruitCatalog.ts';
 import { FruitTreeState } from './FruitTreeState.ts';
+import { scatterSpots } from './scatter.ts';
 import { findLandingSpot } from './landing.ts';
 
 interface FruitTree {
@@ -159,7 +160,7 @@ export class FruitSystem {
     dropped.forEach((spotIndex, k) => {
       const img = tree.hanging[spotIndex];
       tree.hanging[spotIndex] = null;
-      if (img) this.fall(tree, img, landings[k]);
+      if (img) this.fall(tree.kind, img, landings[k]);
     });
     // After the falling fruit is detached, so the wobble never nudges it.
     this.wobble(tree);
@@ -178,7 +179,7 @@ export class FruitSystem {
     });
   }
 
-  private fall(tree: FruitTree, img: Phaser.GameObjects.Image, land: Vec2): void {
+  private fall(kind: FruitKind, img: Phaser.GameObjects.Image, land: Vec2): void {
     const startX = img.x + FRUIT_SPRITE.w / 2;
     const startY = img.y + FRUIT_SPRITE.groundY;
     img.setOrigin(0.5, FRUIT_SPRITE.groundY / FRUIT_SPRITE.h);
@@ -202,7 +203,7 @@ export class FruitSystem {
         this.falling.delete(drop);
         img.setPosition(land.x, land.y);
         img.setDepth(DEPTH.objects + land.y);
-        const g: GroundFruit = { kind: tree.kind, x: land.x, y: land.y, image: img, shadow, collectible: false };
+        const g: GroundFruit = { kind, x: land.x, y: land.y, image: img, shadow, collectible: false };
         this.ground.push(g);
         // A tiny bounce, then it can be picked up.
         this.scene.tweens.add({
@@ -226,6 +227,15 @@ export class FruitSystem {
       },
     };
     this.falling.add(drop);
+  }
+
+  /** A caught fox drops everything: `kinds` spill out around `from`. */
+  spill(from: Vec2, kinds: readonly FruitKind[]): void {
+    const spots = scatterSpots(this.world, this.standBox, from, kinds.length, this.random);
+    kinds.forEach((kind, i) => {
+      const img = this.scene.add.image(from.x - FRUIT_SPRITE.w / 2, from.y - 18, ASSET_KEYS.objects, fruitFrame(kind)).setOrigin(0, 0);
+      this.fall(kind, img, spots[i]);
+    });
   }
 
   /** New round: clear the ground and fill every tree. */

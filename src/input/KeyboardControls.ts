@@ -48,6 +48,7 @@ export class KeyboardControls implements PlayerControls {
   private readonly seenDown = new Map<Phaser.Input.Keyboard.Key, number>();
   private actionEdge = false;
   private anyEdge = false;
+  private step = 0;
 
   constructor(keyboard: Phaser.Input.Keyboard.KeyboardPlugin, scheme: KeyboardScheme) {
     this.id = scheme.id;
@@ -79,6 +80,13 @@ export class KeyboardControls implements PlayerControls {
     const pressed = new Set(this.all.filter(fresh));
     this.actionEdge = this.action.some((k) => pressed.has(k));
     this.anyEdge = pressed.size > 0;
+    if ([...this.down, ...this.right].some((k) => pressed.has(k))) this.step = 1;
+    else if ([...this.up, ...this.left].some((k) => pressed.has(k))) this.step = -1;
+    else this.step = 0;
+  }
+
+  menuStep(): number {
+    return this.step;
   }
 
   getMovement(): Vec2 {

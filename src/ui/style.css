@@ -27,8 +27,7 @@ body {
 }
 
 #overlay,
-#menu,
-#win {
+#menu {
   position: fixed;
   inset: 0;
   --px: 3px; /* one "art pixel" for the overlay; scaled by media queries below */
@@ -38,18 +37,13 @@ body {
   pointer-events: none;
 }
 
-#menu,
-#win {
+#menu {
   display: grid;
   place-items: center;
 }
 
-#win {
-  background: rgba(31, 58, 38, 0.45);
-}
-
 #menu[hidden],
-#win[hidden] {
+.screen[hidden] {
   display: none;
 }
 
@@ -58,10 +52,10 @@ body {
   visibility: hidden;
 }
 
-.menu-items {
+.screen {
   display: grid;
   justify-items: center;
-  gap: calc(var(--px) * 12);
+  gap: calc(var(--px) * 6);
 }
 
 .menu-logo {
@@ -73,27 +67,35 @@ body {
   filter: drop-shadow(0 var(--logo-px) 0 rgba(20, 30, 20, 0.35));
 }
 
-.win-card {
+/* Dims the world behind the card without another element. */
+.card {
   max-width: 92vw;
   padding: calc(var(--px) * 8) calc(var(--px) * 12);
   background: #2b1d2e;
   border: var(--px) solid #f4c838;
-  box-shadow: 0 calc(var(--px) * 2) 0 rgba(20, 30, 20, 0.45);
+  box-shadow:
+    0 calc(var(--px) * 2) 0 rgba(20, 30, 20, 0.45),
+    0 0 0 100vmax rgba(31, 58, 38, 0.45);
   color: #fff3dc;
   text-align: center;
 }
 
-.win-card h2,
-.win-card p {
-  margin: 0 0 calc(var(--px) * 5);
+#fox-counts {
+  display: flex;
+  gap: calc(var(--px) * 4);
 }
 
-.win-card h2 {
+.card h2,
+.card p {
+  margin: 0;
+}
+
+.card h2 {
   color: #f4c838;
-  font-size: calc(var(--px) * 10);
+  font-size: calc(var(--px) * 9);
 }
 
-.win-card p {
+.card p {
   font-size: calc(var(--px) * 5);
 }
 
@@ -118,10 +120,6 @@ body {
   outline-offset: var(--px);
 }
 
-.win-card .win-hint {
-  margin: calc(var(--px) * 4) 0 0;
-  font-size: calc(var(--px) * 4);
-}
 
 .logo {
   position: absolute;
@@ -166,8 +164,23 @@ body {
   color: #fff;
   font-weight: 700;
   padding: 0 var(--px);
-  margin-right: var(--px);
-  box-shadow: 0 var(--px) 0 #238a86;
+  margin: 0 var(--px) 0 calc(var(--px) * 2);
+}
+
+.who:first-child {
+  margin-left: 0;
+}
+
+.who.p2 {
+  background: #ec5a5e;
+}
+
+.who.p3 {
+  background: #c08a18;
+}
+
+.who.p4 {
+  background: #a070e0;
 }
 
 .key {
@@ -183,34 +196,21 @@ body {
   font-size: calc(var(--px) * 3.2);
 }
 
-.act {
-  margin: 0 calc(var(--px) * 2) 0 var(--px);
-  font-weight: 700;
-}
-
-.join {
-  font-weight: 700;
-  margin-right: var(--px);
-}
-
-.plus,
-.sep {
+.plus {
   opacity: 0.7;
   margin: 0 calc(var(--px) * 0.5);
 }
 
 @media (max-width: 900px), (max-height: 560px) {
   #overlay,
-  #menu,
-  #win {
+  #menu {
     --px: 2px;
   }
 }
 
 @media (min-width: 2200px) and (min-height: 1300px) {
   #overlay,
-  #menu,
-  #win {
+  #menu {
     --px: 4px;
   }
 }

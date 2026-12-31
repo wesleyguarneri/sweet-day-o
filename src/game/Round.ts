@@ -1,41 +1,72 @@
-// Engine-free rules of one round: the foxes share a single fruit goal, which
-// grows with the number of foxes. Reaching it wins the round.
+// Engine-free rules of one round. The foxes share a single fruit goal, which
+// grows with the number of foxes, and have three minutes to reach it. If time
+// runs out first, the guards win.
 
 /** Fruit the team needs per fox: 50 alone, 100 for two, 150 for three… */
 export const FRUIT_GOAL_PER_PLAYER = 50;
 
-/** Seconds after a win before a button press can start the next round, so
- * someone still mashing "shake" doesn't skip the congratulations. */
+/** Longest a round can last (seconds). */
+export const ROUND_SECONDS = 180;
+
+/** Guards stand still for this long at the start of a round (seconds). */
+export const GUARD_HOLD_SECONDS = 5;
+
+/** Seconds after a round ends before a button press can choose what's next,
+ * so someone still mashing "shake" doesn't skip the result. */
 export const RESTART_DELAY = 1;
+
+export type Outcome = 'foxes' | 'guards';
 
 export function teamGoal(playerCount: number): number {
   return FRUIT_GOAL_PER_PLAYER * Math.max(1, playerCount);
 }
 
+/** One guard for every two foxes, rounded up: 1–2 → 1, 3–4 → 2, 5 → 3. */
+export function guardCount(playerCount: number): number {
+  return Math.ceil(Math.max(1, playerCount) / 2);
+}
+
 export class Round {
-  private wonFor = -1;
+  /** Seconds played; stops when the round ends. */
+  elapsed = 0;
+  outcome: Outcome | null = null;
+  private endedFor = 0;
 
-  get won(): boolean {
-    return this.wonFor >= 0;
+  get over(): boolean {
+    return this.outcome !== null;
   }
 
-  /** True once a button press may start the next round. */
-  get acceptsRestart(): boolean {
-    return this.wonFor >= RESTART_DELAY;
+  /** Whole seconds left on the clock. */
+  get secondsLeft(): number {
+    return Math.max(0, Math.ceil(ROUND_SECONDS - this.elapsed - 1e-6));
   }
 
-  /** Advance the round. Returns true only on the step the goal is reached. */
-  update(dt: number, teamFruit: number, playerCount: number): boolean {
-    if (this.won) {
-      this.wonFor += dt;
-      return false;
+  /** Whole seconds until the guards may move (0 once they can). */
+  get guardHoldLeft(): number {
+    return Math.max(0, Math.ceil(GUARD_HOLD_SECONDS - this.elapsed - 1e-6));
+  }
+
+  /** True once a button press may leave the result screen. */
+  get acceptsInput(): boolean {
+    return this.over && this.endedFor >= RESTART_DELAY;
+  }
+
+  /** Advance the round. Returns the outcome only on the step the round ends. */
+  update(dt: number, teamFruit: number, playerCount: number): Outcome | null {
+    if (this.over) {
+      this.endedFor += dt;
+      return null;
     }
-    if (teamFruit < teamGoal(playerCount)) return false;
-    this.wonFor = 0;
-    return true;
+    this.elapsed += dt;
+    // Reaching the goal on the very last step still counts.
+    if (teamFruit >= teamGoal(playerCount)) this.outcome = 'foxes';
+    else if (this.elapsed >= ROUND_SECONDS - 1e-6) this.outcome = 'guards';
+    return this.outcome;
   }
 
   restart(): void {
-    this.wonFor = -1;
+    this.elapsed = 0;
+    this.outcome = null;
+    this.endedFor = 0;
   }
 }

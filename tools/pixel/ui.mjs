@@ -1,6 +1,7 @@
 // Tiny in-world UI sprites: player tags ("P1".."P5") and HUD digits.
 
 import { Img } from './canvas.mjs';
+import { guardIcon } from './guard.mjs';
 import { OUTLINE, PLAYER_COLORS } from './palette.mjs';
 
 // 3x5 pixel font.
@@ -16,6 +17,7 @@ const GLYPHS = {
   8: ['###', '#.#', '###', '#.#', '###'],
   9: ['###', '#.#', '###', '..#', '###'],
   '/': ['..#', '..#', '.#.', '#..', '#..'],
+  ':': ['...', '.#.', '...', '.#.', '...'],
   P: ['###', '#.#', '###', '#..', '#..'],
 };
 
@@ -53,10 +55,24 @@ function tag(index) {
   return img;
 }
 
+/** "!" over a guard that has spotted a fox (5x9). */
+function alertMark() {
+  const img = new Img(5, 9);
+  img.fillRect(2, 1, 1, 4, '#ffe14a');
+  img.fillRect(1, 1, 3, 3, '#ffe14a');
+  img.fillRect(2, 4, 1, 1, '#ffe14a');
+  img.fillRect(2, 6, 1, 2, '#ffe14a');
+  img.outline(OUTLINE);
+  return img;
+}
+
 export function buildUiSprites() {
   const s = {};
   for (let n = 0; n <= 9; n++) s[`digit_${n}`] = digit(n);
   s.digit_slash = digit('/');
+  s.digit_colon = digit(':');
+  s.guard_icon = guardIcon();
+  s.alert = alertMark();
   PLAYER_COLORS.forEach((_, i) => (s[`tag_${i + 1}`] = tag(i)));
   return s;
 }

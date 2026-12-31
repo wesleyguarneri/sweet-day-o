@@ -11,22 +11,38 @@
     <div id="overlay" aria-hidden="false">
       <h1 class="logo"><img src="/assets/logo.png" alt="Sweet Day-O" /></h1>
       <div class="controls" role="note" aria-label="Controls">
-        <div class="row head"><span class="who">P1</span><span class="key">W</span><span class="key">A</span><span class="key">S</span><span class="key">D</span><span class="act">move</span><span class="key wide">Space</span><span class="act">shake tree</span></div>
-        <div class="row"><span class="join">Join:</span><span class="key">↑←↓→</span><span class="plus">+</span><span class="key wide">Enter</span><span class="sep">·</span><span class="key">IJKL</span><span class="plus">+</span><span class="key">O</span><span class="sep">·</span><span class="key">Num 8456</span><span class="plus">+</span><span class="key">0</span><span class="sep">·</span><span class="key">Gamepad</span></div>
+        <div class="row"><span class="who p1">P1</span><span class="key">WASD</span><span class="plus">+</span><span class="key">Space</span><span class="who p2">P2</span><span class="key">↑←↓→</span><span class="plus">+</span><span class="key">Enter</span></div>
+        <div class="row"><span class="who p3">P3</span><span class="key">IJKL</span><span class="plus">+</span><span class="key">O</span><span class="who p4">P4</span><span class="key">Num 8456</span><span class="plus">+</span><span class="key">0</span><span class="key">Gamepad</span></div>
       </div>
     </div>
-    <div id="menu" role="dialog" aria-label="Sweet Day-O menu" hidden>
-      <div class="menu-items">
+    <div id="menu" hidden>
+      <div id="menu-title" class="screen" role="dialog" aria-label="Sweet Day-O menu" hidden>
         <img class="menu-logo" src="/assets/logo.png" alt="Sweet Day-O" />
         <button id="start-game" class="button" type="button">Start game</button>
+        <button id="open-settings" class="button" type="button">Settings</button>
       </div>
-    </div>
-    <div id="win" role="dialog" aria-modal="true" aria-labelledby="win-title" aria-describedby="win-message" hidden>
-      <div class="win-card">
-        <h2 id="win-title">Congratulations!</h2>
-        <p id="win-message"></p>
+      <div id="menu-settings" class="screen card" role="dialog" aria-labelledby="settings-title" hidden>
+        <h2 id="settings-title">Settings</h2>
+        <button id="guards-toggle" class="button" type="button" role="switch" aria-checked="true" aria-label="Guards">Guards: <span id="guards-state">On</span></button>
+        <button id="settings-back" class="button" type="button">Back</button>
+      </div>
+      <div id="menu-foxes" class="screen card" role="dialog" aria-labelledby="foxes-title" hidden>
+        <h2 id="foxes-title">How many foxes are playing?</h2>
+        <div id="fox-counts">
+          <button class="button" type="button" value="1">1</button>
+          <button class="button" type="button" value="2">2</button>
+          <button class="button" type="button" value="3">3</button>
+          <button class="button" type="button" value="4">4</button>
+          <button class="button" type="button" value="5">5</button>
+        </div>
+        <p>The keyboard fits four foxes. A fifth needs a gamepad.</p>
+        <button id="foxes-back" class="button" type="button">Back</button>
+      </div>
+      <div id="menu-result" class="screen card" role="dialog" aria-labelledby="result-title" aria-describedby="result-message" hidden>
+        <h2 id="result-title"></h2>
+        <p id="result-message"></p>
         <button id="play-again" class="button" type="button">Play again</button>
-        <p class="win-hint">or press your shake button</p>
+        <button id="to-menu" class="button" type="button">Menu</button>
       </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
