@@ -15,6 +15,7 @@ const GLYPHS = {
   7: ['###', '..#', '.#.', '.#.', '.#.'],
   8: ['###', '#.#', '###', '#.#', '###'],
   9: ['###', '#.#', '###', '..#', '###'],
+  '/': ['..#', '..#', '.#.', '#..', '#..'],
   P: ['###', '#.#', '###', '#..', '#..'],
 };
 
@@ -55,6 +56,7 @@ function tag(index) {
 export function buildUiSprites() {
   const s = {};
   for (let n = 0; n <= 9; n++) s[`digit_${n}`] = digit(n);
+  s.digit_slash = digit('/');
   PLAYER_COLORS.forEach((_, i) => (s[`tag_${i + 1}`] = tag(i)));
   return s;
 }

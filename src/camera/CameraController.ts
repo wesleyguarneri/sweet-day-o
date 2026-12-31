@@ -55,6 +55,15 @@ export class CameraController {
     this.apply();
   }
 
+  /** Centre on a point at the base zoom, ignoring the targets (menu tour). */
+  lookAt(p: Vec2): void {
+    this.targetZoom = this.baseZoom;
+    this.zoomT = 1;
+    this.camera.setZoom(this.baseZoom);
+    this.focus = { ...p };
+    this.apply();
+  }
+
   /** Re-pick zoom for the current viewport size. */
   fitToViewport(width: number, height: number): void {
     this.baseZoom = pickZoom(width, height);

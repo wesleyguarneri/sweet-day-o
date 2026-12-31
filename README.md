@@ -2,10 +2,11 @@
 
 A 2D pixel-art orchard game, built one milestone at a time.
 
-**Current milestone — Phase 2: Local multiplayer & fruit collection.** Up to five players share one
+**Current milestone — Phase 3: Game loop.** The foxes work together to gather fruit: 50 for one fox,
+plus 50 for each extra fox. Reach the goal to win, then play again. Up to five players share one
 screen in a hand-laid-out 96×72-tile orchard, each as Pip the fox cub in their own scarf colour.
-Shake fruit trees, then walk over the fallen fruit to collect it. There are no game rules yet: no
-scoring, rounds, hunters or pressure plates.
+Shake fruit trees, then walk over the fallen fruit to collect it. There are
+no hunters, pressure plates or carrying limits yet.
 
 ## Running
 
@@ -26,11 +27,17 @@ npm run dev        # http://localhost:5173
 
 - **Joining:** press any key of an unused control set, or any input on a gamepad. Up to 5 players.
   Each new player appears next to the group.
+- **Start menu:** click **Start game** or press any shake button. The camera drifts around the map
+  until then (it stays still if your system asks for reduced motion).
+- **Goal:** the bar at the top shows the team's fruit and the goal. A fox joining mid-round raises
+  the goal by 50.
+- **Play again:** after a win, press any shake button or click **Play again**. The same players
+  start over with empty counters and full trees.
 - **Shaking:** stand next to a fruit tree's trunk and press your shake button. Up to 2 fruit fall.
   The same tree can be shaken again after 0.6 s.
 - **Collecting:** walk over fruit on the ground. If several players are close, the nearest one gets
   it. The panels in the top-right show each player's count.
-- **Regrowth:** picked spots regrow fruit after 12–20 s.
+- **Regrowth:** picked spots regrow fruit after 60 s. The map has 12 fruit trees.
 - **Shared screen:** everyone stays on one screen. The camera zooms out in whole-number steps (down
   to half the normal zoom) to keep the group in view. Players can't spread further apart than that
   view allows. Players pass through each other.
@@ -40,7 +47,7 @@ Other scripts:
 ```bash
 npm run build      # type-check + production build into dist/
 npm run preview    # serve the production build
-npm test           # unit tests (movement, collision, map, leash, camera zoom, fruit)
+npm test           # unit tests (movement, collision, map, leash, camera zoom, fruit, round, menu tour)
 npm run typecheck
 npm run assets     # regenerate all pixel art into public/assets/
 ```
@@ -78,6 +85,7 @@ src/
     PlayerManager.ts         joining, control sets, colours, tags, per-player fruit counts
     groupLeash.ts            keeps the group close enough to share the screen
     playerColors.ts          the five player colours
+  game/Round.ts              engine-free round rules: team goal, win, restart
   fruit/
     FruitSystem.ts           hanging/falling/ground fruit sprites, shaking, pickup
     FruitTreeState.ts        engine-free tree state (spots, cooldown, regrowth)
@@ -91,7 +99,9 @@ src/
     movement.ts              pure maths: normalisation, acceleration, facing
   input/                     PlayerControls interface, keyboard control sets, gamepads
   camera/                    group-framing follow camera + engine-free zoom maths
-  ui/HudScene.ts             per-player fruit counters (top-right)
+  ui/HudScene.ts             team goal bar + per-player fruit counters
+  ui/StartMenu.ts            title menu shown on load
+  ui/WinDialog.ts            congratulations and play-again prompt
 tools/                       pixel-art generator (PNG encoder, palette, sprites)
 tests/                       node:test unit tests (run directly by Node's type stripping)
 public/assets/               generated art (committed)

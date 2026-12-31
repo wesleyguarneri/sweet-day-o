@@ -81,10 +81,17 @@ export class PlayerManager {
    * Per-frame update: poll inputs, handle joins, move every character (each
    * limited by the others so the group stays on screen). Returns the players
    * who pressed their action button this frame.
+   *
+   * While `paused` (the menu or win prompt is up) nobody can join, walk or shake;
+   * use anyActionPressed() to read the prompt's confirm button.
    */
-  update(dt: number): LocalPlayer[] {
+  update(dt: number, paused = false): LocalPlayer[] {
     const controls = this.allControls();
     for (const c of controls) c.poll();
+    if (paused) {
+      for (const p of this.players) p.character.halt();
+      return [];
+    }
 
     // Joining: any fresh press on a control set nobody is using.
     for (const c of controls) {
@@ -107,6 +114,26 @@ export class PlayerManager {
     }
 
     return this.players.filter((p) => p.controls.isConnected() && p.controls.actionPressed());
+  }
+
+  /** Did any control set, in use or not, press its action button this frame? */
+  anyActionPressed(): boolean {
+    return this.allControls().some((c) => c.isConnected() && c.actionPressed());
+  }
+
+  /** Fruit gathered by everyone this round. */
+  get teamFruit(): number {
+    return this.players.reduce((n, p) => n + p.fruit, 0);
+  }
+
+  /** New round: same players, back at the start with empty counters. */
+  resetRound(): void {
+    for (const p of this.players) {
+      const at = this.spawnPoints[p.index];
+      if (at) p.character.teleport(at.x, at.y);
+      p.fruit = 0;
+    }
+    this.version++;
   }
 
   addFruit(player: LocalPlayer, amount = 1): void {

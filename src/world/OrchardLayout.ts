@@ -26,6 +26,11 @@ const W = MAP_WIDTH_TILES;
 const H = MAP_HEIGHT_TILES;
 const PLAZA = { x: 48, y: 37 };
 
+/** Stops of the start menu's camera tour (tiles): once round every area. */
+export const MENU_TOUR: readonly [number, number][] = [
+  [48, 37], [46, 16], [76, 14], [76, 35], [77, 56], [50, 58], [22, 54], [16, 36], [19, 16],
+];
+
 export function buildOrchardMap(): MapData {
   const b = new MapBuilder(W, H, TILE_SIZE, 0x5eed_da70);
 
@@ -163,9 +168,8 @@ function placeFarmstead(b: MapBuilder): void {
 
 function placeAppleOrchard(b: MapBuilder): void {
   b.fenceRect(8, 7, 28, 24, [[28, 16], [28, 17], [17, 24], [18, 24]]);
-  const cols = [12, 16, 20, 24];
-  const rows = [11, 15, 20.6];
-  for (const x of cols) for (const y of rows) b.place('tree_apple', x, y, { force: true });
+  // The map has exactly 12 fruit trees in total, spread over the orchards.
+  for (const [x, y] of [[12, 11], [24, 13], [13, 21]]) b.place('tree_apple', x, y, { force: true });
   b.place('fruit_basket', 26, 18.8, { force: true });
   b.place('crate', 26.8, 15.2, { force: true });
   b.place('crate', 25.9, 15.4, { force: true });
@@ -173,11 +177,7 @@ function placeAppleOrchard(b: MapBuilder): void {
 }
 
 function placeCherryGrove(b: MapBuilder): void {
-  const rows = [10, 13.6, 17.2, 21];
-  rows.forEach((y, ri) => {
-    const base = ri % 2 ? [72, 76, 80, 88] : [70, 74, 78, 82, 86];
-    for (const x of base) b.place('tree_cherry', x, y, { margin: 1 });
-  });
+  for (const [x, y] of [[72, 11], [80, 13.6], [84, 21]]) b.place('tree_cherry', x, y, { force: true });
   for (const [x, y] of [[87, 22.8], [88.4, 23.2], [89.6, 22.6]]) b.place('beehive', x, y, { force: true });
   b.place('bench', 82, 15.6, { force: true });
   b.place('reeds', 82.2, 11.3);
@@ -223,7 +223,7 @@ function placePearPond(b: MapBuilder): void {
   b.place('dock_post', 22.75, 51.6, { force: true });
   b.walkableOverrides.push({ x: b.px(dockX) - 13, y: b.px(51) + 1, w: 26, h: b.px(7) + 8 });
   // Pear trees around the water.
-  for (const [x, y] of [[9, 44.5], [8.5, 53], [12, 59.5], [29.5, 46], [31, 58.8], [16.5, 62.5]]) b.place('tree_pear', x, y);
+  for (const [x, y] of [[9, 44.5], [31, 58.8]]) b.place('tree_pear', x, y, { force: true });
   // Shore dressing: reeds on the bank, lily pads on the water.
   const water = b.terrain.water;
   for (let ty = 40; ty < 64; ty++) {
@@ -261,11 +261,8 @@ function placePeachOrangeOrchard(b: MapBuilder): void {
   b.fenceLine(63, 51, 63, 64);
   b.fenceLine(67, 46, 76, 46);
   b.fenceLine(80, 46, 90, 46);
-  const rows = [52.5, 56, 59.5, 63];
-  for (const y of rows) {
-    for (const x of [67, 70.5, 74]) b.place('tree_peach', x, y, { margin: 1 });
-    for (const x of [82, 85.5, 89]) b.place('tree_orange', x, y, { margin: 1 });
-  }
+  for (const [x, y] of [[68, 53.5], [73.5, 61]]) b.place('tree_peach', x, y, { force: true });
+  for (const [x, y] of [[83, 53.5], [88, 61]]) b.place('tree_orange', x, y, { force: true });
   b.place('crate', 76.6, 53.2, { force: true });
   b.place('crate', 76.6, 54.1, { force: true });
   b.place('fruit_basket', 79.7, 58.4, { force: true });

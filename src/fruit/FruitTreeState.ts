@@ -43,10 +43,23 @@ export class FruitTreeState {
       const index = hanging.splice(Math.min(pick, hanging.length - 1), 1)[0];
       const spot = this.spots[index];
       spot.hanging = false;
-      spot.regrowIn = FRUIT_TUNING.regrowMin + random() * (FRUIT_TUNING.regrowMax - FRUIT_TUNING.regrowMin);
+      spot.regrowIn = FRUIT_TUNING.regrowSeconds;
       dropped.push(index);
     }
     return dropped;
+  }
+
+  /** Fill the tree again at once. Returns the indices of spots that were bare. */
+  refill(): number[] {
+    this.cooldown = 0;
+    const bare: number[] = [];
+    this.spots.forEach((s, i) => {
+      if (s.hanging) return;
+      s.hanging = true;
+      s.regrowIn = 0;
+      bare.push(i);
+    });
+    return bare;
   }
 
   /** Advance timers. Returns the indices of spots that regrew this step. */

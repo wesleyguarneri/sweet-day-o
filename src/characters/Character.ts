@@ -67,6 +67,11 @@ export class Character {
     this.syncSprite();
   }
 
+  /** Stop on the spot and stand idle. */
+  halt(): void {
+    this.teleport(this.motor.x, this.motor.y);
+  }
+
   /** Move instantly (spawning, debugging). */
   teleport(x: number, y: number): void {
     this.motor.x = x;

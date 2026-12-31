@@ -31,7 +31,7 @@ test('shaking drops two fruit, respects cooldown and maxDrops', () => {
   assert.equal(t.shake(r, 0).length, 0);
 });
 
-test('a bare tree drops nothing; fruit regrows within the configured time', () => {
+test('a bare tree drops nothing; fruit regrows after 60 seconds', () => {
   const t = new FruitTreeState(4);
   const r = rnd();
   for (let i = 0; i < 4; i++) {
@@ -40,13 +40,22 @@ test('a bare tree drops nothing; fruit regrows within the configured time', () =
   }
   assert.equal(t.hangingCount, 0);
   assert.deepEqual(t.shake(r), []);
-  // Advance well past the cooldown but before the fastest regrow.
-  t.update(FRUIT_TUNING.regrowMin - FRUIT_TUNING.shakeCooldown * 5 - 0.1);
+  assert.equal(FRUIT_TUNING.regrowSeconds, 60);
+  // Just before the first fruit is due.
+  t.update(FRUIT_TUNING.regrowSeconds - FRUIT_TUNING.shakeCooldown * 5 - 0.1);
   assert.equal(t.hangingCount, 0, 'nothing regrows early');
   let regrown = 0;
-  for (let s = 0; s < FRUIT_TUNING.regrowMax + 1; s += 0.1) regrown += t.update(0.1).length;
+  for (let s = 0; s < FRUIT_TUNING.shakeCooldown * 5 + 0.3; s += 0.1) regrown += t.update(0.1).length;
   assert.equal(regrown, 4);
   assert.equal(t.hangingCount, 4);
+});
+
+test('refill makes a tree full and shakeable at once', () => {
+  const t = new FruitTreeState(8);
+  const dropped = t.shake(rnd());
+  assert.deepEqual(t.refill().sort(), [...dropped].sort());
+  assert.equal(t.hangingCount, 8);
+  assert.ok(t.canShake);
 });
 
 const map = buildOrchardMap();
@@ -54,7 +63,8 @@ const world = buildCollisionWorld(map);
 const hb = PIP.motor.hitbox;
 const trees = map.objects.filter((o) => fruitOfTree(o.kind));
 
-test('the map has fruit trees of every kind', () => {
+test('the map has exactly 12 fruit trees, with every kind among them', () => {
+  assert.equal(trees.length, 12);
   const kinds = new Set(trees.map((t) => fruitOfTree(t.kind)));
   assert.deepEqual([...kinds].sort(), ['apple', 'cherry', 'orange', 'peach', 'pear']);
 });

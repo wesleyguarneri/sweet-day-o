@@ -54,7 +54,8 @@ export class FruitSystem {
   private readonly world: CollisionWorld;
   private readonly standBox: Rect;
   private readonly random: () => number;
-  private inFlight = 0;
+  /** Fruit on its way down, so a new round can cancel it. */
+  private readonly falling = new Set<{ stop(): void }>();
 
   /**
    * @param treeSprites map from "x,y" of each placed tree to its image, so
@@ -137,7 +138,7 @@ export class FruitSystem {
     const tree = this.treeInReach(p);
     if (!tree) return -1;
     if (!tree.state.canShake) return 0;
-    const room = FRUIT_TUNING.maxGroundFruit - this.ground.length - this.inFlight;
+    const room = FRUIT_TUNING.maxGroundFruit - this.ground.length - this.falling.size;
     // Only take fruit off the tree if it has somewhere to land.
     const landings: Vec2[] = [];
     const taken = this.ground.map((g) => ({ x: g.x, y: g.y }));
@@ -178,14 +179,13 @@ export class FruitSystem {
   }
 
   private fall(tree: FruitTree, img: Phaser.GameObjects.Image, land: Vec2): void {
-    this.inFlight++;
     const startX = img.x + FRUIT_SPRITE.w / 2;
     const startY = img.y + FRUIT_SPRITE.groundY;
     img.setOrigin(0.5, FRUIT_SPRITE.groundY / FRUIT_SPRITE.h);
     img.setPosition(startX, startY);
     img.setDepth(DEPTH.fallingFruit);
     const shadow = this.scene.add.image(land.x, land.y, ASSET_KEYS.objects, 'fruit_shadow').setDepth(DEPTH.decal).setAlpha(0);
-    this.scene.tweens.addCounter({
+    const tween = this.scene.tweens.addCounter({
       from: 0,
       to: 1,
       duration: FRUIT_TUNING.fallTime * 1000,
@@ -199,7 +199,7 @@ export class FruitSystem {
         shadow.setAlpha(t);
       },
       onComplete: () => {
-        this.inFlight--;
+        this.falling.delete(drop);
         img.setPosition(land.x, land.y);
         img.setDepth(DEPTH.objects + land.y);
         const g: GroundFruit = { kind: tree.kind, x: land.x, y: land.y, image: img, shadow, collectible: false };
@@ -218,6 +218,27 @@ export class FruitSystem {
         });
       },
     });
+    const drop = {
+      stop: () => {
+        tween.remove();
+        img.destroy();
+        shadow.destroy();
+      },
+    };
+    this.falling.add(drop);
+  }
+
+  /** New round: clear the ground and fill every tree. */
+  reset(): void {
+    for (const drop of this.falling) drop.stop();
+    this.falling.clear();
+    for (const g of this.ground) {
+      this.scene.tweens.killTweensOf(g.image);
+      g.image.destroy();
+      g.shadow.destroy();
+    }
+    this.ground.length = 0;
+    for (const t of this.trees) for (const i of t.state.refill()) t.hanging[i] = this.makeHanging(t, i);
   }
 
   /**

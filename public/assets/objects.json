@@ -1920,9 +1920,29 @@
     "h": 7
    }
   },
-  "fruit_shadow": {
+  "digit_slash": {
    "frame": {
     "x": 92,
+    "y": 154,
+    "w": 5,
+    "h": 7
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 5,
+    "h": 7
+   },
+   "sourceSize": {
+    "w": 5,
+    "h": 7
+   }
+  },
+  "fruit_shadow": {
+   "frame": {
+    "x": 99,
     "y": 154,
     "w": 8,
     "h": 4

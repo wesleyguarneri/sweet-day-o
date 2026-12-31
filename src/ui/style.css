@@ -26,11 +26,101 @@ body {
   image-rendering: crisp-edges;
 }
 
-#overlay {
+#overlay,
+#menu,
+#win {
   position: fixed;
   inset: 0;
-  pointer-events: none;
   --px: 3px; /* one "art pixel" for the overlay; scaled by media queries below */
+}
+
+#overlay {
+  pointer-events: none;
+}
+
+#menu,
+#win {
+  display: grid;
+  place-items: center;
+}
+
+#win {
+  background: rgba(31, 58, 38, 0.45);
+}
+
+#menu[hidden],
+#win[hidden] {
+  display: none;
+}
+
+/* Hidden, not removed: the HUD measures the corner logo to avoid it. */
+.in-menu .logo {
+  visibility: hidden;
+}
+
+.menu-items {
+  display: grid;
+  justify-items: center;
+  gap: calc(var(--px) * 12);
+}
+
+.menu-logo {
+  --logo-px: calc(var(--px) * 2);
+  width: calc(128 * var(--logo-px));
+  height: calc(24 * var(--logo-px));
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: drop-shadow(0 var(--logo-px) 0 rgba(20, 30, 20, 0.35));
+}
+
+.win-card {
+  max-width: 92vw;
+  padding: calc(var(--px) * 8) calc(var(--px) * 12);
+  background: #2b1d2e;
+  border: var(--px) solid #f4c838;
+  box-shadow: 0 calc(var(--px) * 2) 0 rgba(20, 30, 20, 0.45);
+  color: #fff3dc;
+  text-align: center;
+}
+
+.win-card h2,
+.win-card p {
+  margin: 0 0 calc(var(--px) * 5);
+}
+
+.win-card h2 {
+  color: #f4c838;
+  font-size: calc(var(--px) * 10);
+}
+
+.win-card p {
+  font-size: calc(var(--px) * 5);
+}
+
+.button {
+  padding: calc(var(--px) * 3) calc(var(--px) * 8);
+  border: 0;
+  background: #fff3dc;
+  box-shadow: 0 var(--px) 0 #c49a7a;
+  color: #2b1d2e;
+  font-size: calc(var(--px) * 6);
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: #ffffff;
+}
+
+.button:focus-visible {
+  outline: var(--px) solid #3cc0b4;
+  outline-offset: var(--px);
+}
+
+.win-card .win-hint {
+  margin: calc(var(--px) * 4) 0 0;
+  font-size: calc(var(--px) * 4);
 }
 
 .logo {
@@ -110,13 +200,17 @@ body {
 }
 
 @media (max-width: 900px), (max-height: 560px) {
-  #overlay {
+  #overlay,
+  #menu,
+  #win {
     --px: 2px;
   }
 }
 
 @media (min-width: 2200px) and (min-height: 1300px) {
-  #overlay {
+  #overlay,
+  #menu,
+  #win {
     --px: 4px;
   }
 }
