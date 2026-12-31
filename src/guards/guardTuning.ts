@@ -1,10 +1,10 @@
 /** How the wolf guards behave. Foxes run at 84 px/s. */
 export const GUARD_TUNING = {
-  patrolSpeed: 56,
+  patrolSpeed: 53.2,
   /** A little slower than a fox: running away in the open works… */
-  chaseSpeed: 80,
+  chaseSpeed: 76,
   /** …but a guard that gets close makes a short dash. */
-  dashSpeed: 98,
+  dashSpeed: 93.1,
   dashRange: 64,
   dashSeconds: 1.2,
   dashCooldown: 5,

@@ -63,8 +63,9 @@ const world = buildCollisionWorld(map);
 const hb = PIP.motor.hitbox;
 const trees = map.objects.filter((o) => fruitOfTree(o.kind));
 
-test('the map has exactly 12 fruit trees, with every kind among them', () => {
-  assert.equal(trees.length, 12);
+test('the map has exactly 15 fruit trees, three of every kind', () => {
+  assert.equal(trees.length, 15);
+  for (const k of ['apple', 'cherry', 'orange', 'peach', 'pear']) assert.equal(trees.filter((t) => fruitOfTree(t.kind) === k).length, 3);
   const kinds = new Set(trees.map((t) => fruitOfTree(t.kind)));
   assert.deepEqual([...kinds].sort(), ['apple', 'cherry', 'orange', 'peach', 'pear']);
 });

@@ -8,6 +8,8 @@ import { WOLF_GUARD } from '../characters/characterDefs.ts';
 import type { CollisionWorld } from '../collision/CollisionWorld.ts';
 import type { Vec2 } from '../collision/geometry.ts';
 import { DEPTH } from '../config/gameConfig.ts';
+import { type GuardRow, unpackPose } from '../online/gameProtocol.ts';
+import { RemoteMover } from '../online/RemoteMover.ts';
 import { type FoxInfo, GuardBrain, type GuardWorld } from './GuardBrain.ts';
 import { GUARD_TUNING } from './guardTuning.ts';
 
@@ -15,6 +17,8 @@ interface Guard {
   readonly character: Character;
   readonly brain: GuardBrain;
   readonly alert: Phaser.GameObjects.Image;
+  /** Used on guests' computers, where the host decides what guards do. */
+  readonly mover: RemoteMover;
 }
 
 const MAX_SUBSTEP = 1 / 60;
@@ -46,7 +50,7 @@ export class GuardSquad {
       const top = WOLF_GUARD.motor.speed;
       character.setMovementSource({ getMovement: () => ({ x: brain.velocity.x / top, y: brain.velocity.y / top }) });
       const alert = this.scene.add.image(0, 0, ASSET_KEYS.objects, 'alert').setOrigin(0.5, 1).setDepth(DEPTH.tags).setVisible(false);
-      this.guards.push({ character, brain, alert });
+      this.guards.push({ character, brain, alert, mover: new RemoteMover(character) });
     }
   }
 
@@ -69,9 +73,31 @@ export class GuardSquad {
     }
     for (const g of this.guards) {
       g.alert.setVisible(g.brain.state === 'chase');
-      g.alert.setPosition(Math.round(g.character.x), Math.round(g.character.y) - WOLF_GUARD.anchor.y - 1);
+      this.placeAlert(g);
     }
     return [...caught];
+  }
+
+  private placeAlert(g: Guard): void {
+    g.alert.setPosition(Math.round(g.character.x), Math.round(g.character.y) - WOLF_GUARD.anchor.y - 1);
+  }
+
+  /** Guest: take over what the host reported. */
+  mirror(rows: readonly GuardRow[]): void {
+    this.guards.forEach((g, i) => {
+      const row = rows[i];
+      if (!row) return;
+      g.mover.set(unpackPose(row[0], row[1], row[2], row[3]));
+      g.alert.setVisible(row[4] === 1);
+    });
+  }
+
+  /** Guest: glide toward the last reported positions. */
+  follow(dt: number): void {
+    for (const g of this.guards) {
+      g.mover.update(dt);
+      this.placeAlert(g);
+    }
   }
 
   /** Stand still (the round is over). */

@@ -3,20 +3,27 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Sweet Day-O — a 2D pixel-art orchard game (Phase 4: wolf guards)",
+  "description": "Sweet Day-O — a 2D pixel-art orchard game (Phase 5: online rooms)",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "npm run typecheck && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.server.json",
     "assets": "node tools/generate-assets.mjs",
-    "test": "node --test \"tests/**/*.test.ts\""
+    "test": "node --test \"tests/**/*.test.ts\"",
+    "start": "node server/main.ts"
   },
   "dependencies": {
-    "phaser": "^4.3.0"
+    "phaser": "^4.3.0",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
+  },
+  "engines": {
+    "node": ">=22.18"
   }
 }

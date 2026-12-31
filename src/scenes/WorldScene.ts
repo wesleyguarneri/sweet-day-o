@@ -13,8 +13,11 @@ import { loadSettings, saveSettings } from '../game/settings.ts';
 import { GuardSquad } from '../guards/GuardSquad.ts';
 import { NavGrid } from '../guards/NavGrid.ts';
 import type { MovementSource } from '../input/MovementSource.ts';
+import { OnlineGame } from '../online/OnlineGame.ts';
+import { OnlineRoom, type RoomEnd } from '../online/OnlineRoom.ts';
 import { PlayerManager } from '../players/PlayerManager.ts';
 import { HUD_REGISTRY_KEY, type HudState } from '../ui/HudScene.ts';
+import { byId } from '../ui/dom.ts';
 import { Menus } from '../ui/Menus.ts';
 import { AmbientLife } from '../world/AmbientLife.ts';
 import { DebugOverlay } from '../world/DebugOverlay.ts';
@@ -25,6 +28,16 @@ import { buildCollisionWorld, buildSightWorld } from '../world/worldCollision.ts
 
 /** How fast the camera drifts over the map behind the start menu (px/s). */
 const MENU_PAN_SPEED = 36;
+
+const ROOM_END_TEXT: Record<RoomEnd, string> = {
+  'not-found': 'No room has that code.',
+  full: 'That room is full.',
+  playing: 'That room is in the middle of a round. Try again soon.',
+  busy: 'The server is full. Try again later.',
+  unreachable: "Can't reach the game server.",
+  'host-left': 'The host left, so the room has closed.',
+  lost: 'The connection was lost.',
+};
 
 export class WorldScene extends Phaser.Scene {
   private map!: MapData;
@@ -39,6 +52,8 @@ export class WorldScene extends Phaser.Scene {
   private menus!: Menus;
   private guards!: GuardSquad;
   private inMenu = true;
+  /** Set while in an online room. */
+  private online: OnlineGame | null = null;
   private tour!: ScenicPath;
   private tourDistance = 0;
   /** People who ask their system for less motion get a still view. */
@@ -83,6 +98,11 @@ export class WorldScene extends Phaser.Scene {
       playAgain: () => this.playAgain(),
       toTitle: () => this.toTitle(),
       settingsChanged: saveSettings,
+      createRoom: () => this.openRoom(null),
+      joinRoom: (code) => this.openRoom(code),
+      startOnline: () => this.hostRound(),
+      leaveRoom: () => this.leaveRoom(''),
+      typing: (active) => this.setTyping(active),
     });
     this.menus.show('title');
 
@@ -98,6 +118,7 @@ export class WorldScene extends Phaser.Scene {
     this.players.poll();
     if (this.inMenu) this.updateMenu(dt);
     else if (this.round.over) this.updateResult(dt);
+    else if (this.online && !this.online.room.isHost) this.updateGuestRound(dt);
     else this.updateRound(dt);
     this.ambient.update(dt);
     this.debug?.drawHitboxes(
@@ -109,13 +130,16 @@ export class WorldScene extends Phaser.Scene {
     const shakers = this.players.update(dt);
     const foxes = this.players.players;
     const positions = foxes.map((p) => ({ x: p.character.x, y: p.character.y }));
-    for (const p of shakers) this.fruit.shake(positions[foxes.indexOf(p)], positions);
+    const remoteShakes = this.online?.takeShakes() ?? [];
+    foxes.forEach((p, i) => {
+      if (shakers.includes(p) || (remoteShakes.includes(p.index) && p.stunned === 0)) this.fruit.shake(positions[i], positions);
+    });
 
     if (this.round.guardHoldLeft === 0) {
       const seen = foxes.map((p) => ({ id: p.index, x: p.character.x, y: p.character.y, immune: p.immune > 0 }));
       for (const id of this.guards.update(dt, seen)) {
-        const fox = foxes[id];
-        this.fruit.spill({ x: fox.character.x, y: fox.character.y }, this.players.catchFox(fox));
+        const fox = foxes.find((p) => p.index === id);
+        if (fox) this.fruit.spill({ x: fox.character.x, y: fox.character.y }, this.players.catchFox(fox));
       }
     }
 
@@ -125,23 +149,40 @@ export class WorldScene extends Phaser.Scene {
     }
 
     const outcome = this.round.update(dt, this.players.teamFruit, foxes.length);
-    if (outcome) {
-      this.players.halt();
-      this.guards.halt();
-      this.menus.showResult({
-        outcome,
-        fruit: this.players.teamFruit,
-        goal: teamGoal(foxes.length),
-        foxes: foxes.length,
-        guards: this.guards.guards.length > 0,
-      });
-    }
+    this.online?.hostUpdate(dt);
+    if (outcome) this.endRound();
     this.cameraController.update(dt);
+  }
+
+  /** Online guest: move our fox; the host decides everything else. */
+  private updateGuestRound(dt: number): void {
+    const online = this.online as OnlineGame;
+    const shook = this.players.update(dt).length > 0;
+    online.guestUpdate(dt, shook);
+    this.guards.follow(dt);
+    this.cameraController.update(dt);
+    byId('net-status').hidden = !online.stale;
+  }
+
+  private endRound(): void {
+    const { players, round, guards } = this;
+    if (!round.outcome) return;
+    players.halt();
+    guards.halt();
+    byId('net-status').hidden = true;
+    this.menus.showResult({
+      outcome: round.outcome,
+      fruit: players.teamFruit,
+      goal: teamGoal(players.players.length),
+      foxes: players.players.length,
+      guards: guards.guards.length > 0,
+      waitForHost: this.online !== null && !this.online.room.isHost,
+    });
   }
 
   /** The round is over: everyone stands still while the prompt is up. */
   private updateResult(dt: number): void {
-    this.fruit.update(dt, []);
+    if (!this.online || this.online.room.isHost) this.fruit.update(dt, []);
     this.round.update(dt, 0, 1);
     this.cameraController.update(dt);
     if (this.round.acceptsInput) this.useMenuInput();
@@ -161,40 +202,122 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private startGame(foxes: number): void {
-    if (!this.inMenu) return;
-    this.inMenu = false;
+    if (!this.inMenu || this.online) return;
     this.players.startGame(foxes);
-    this.cameraController.setTargets(this.players.players.map((p) => p.character));
-    this.beginRound();
+    this.beginRound(this.settings.guards ? guardCount(foxes) : 0);
   }
 
-  /** Another round with the same foxes. */
+  /** Another round with the same foxes (online: everyone in the room now). */
   private playAgain(): void {
     if (this.inMenu || !this.round.over) return;
+    if (this.online) {
+      this.hostRound();
+      return;
+    }
     this.players.resetRound();
-    this.beginRound();
+    this.beginRound(this.guards.guards.length);
   }
 
-  private beginRound(): void {
+  private beginRound(guards: number): void {
+    this.inMenu = false;
     this.menus.hide();
     this.round.restart();
     this.fruit.reset();
-    const guards = this.settings.guards ? guardCount(this.players.players.length) : 0;
     this.guards.deploy(guards);
+    this.cameraController.setTargets(this.players.players.filter((p) => !p.remote).map((p) => p.character));
     this.cameraController.snap();
     this.registry.set(HUD_REGISTRY_KEY, { players: this.players, round: this.round, guards } satisfies HudState);
   }
 
   private toTitle(): void {
     if (this.inMenu || !this.round.over) return;
+    if (this.online) {
+      this.online.room.leave();
+      this.online = null;
+    }
+    this.clearGame();
+    this.menus.show('title');
+  }
+
+  /** Empty the orchard and go back to the panning view. */
+  private clearGame(): void {
     this.inMenu = true;
+    byId('net-status').hidden = true;
     this.registry.set(HUD_REGISTRY_KEY, null);
     this.cameraController.setTargets([]);
     this.players.clear();
     this.guards.deploy(0);
     this.round.restart();
     this.fruit.reset();
-    this.menus.show('title');
+  }
+
+  // --- online rooms ---------------------------------------------------------------
+
+  /** Create a room (null) or join one by its code. */
+  private openRoom(code: string | null): void {
+    this.online?.room.leave();
+    this.menus.setOnlineStatus('Connecting…');
+    const room = new OnlineRoom(code, {
+      changed: () => this.roomChanged(),
+      message: (from, data) => {
+        this.online?.receive(from, data);
+        if (!this.inMenu && this.round.over && !room.isHost && !this.menus.showing('result')) this.endRound();
+      },
+      ended: (reason) => this.leaveRoom(ROOM_END_TEXT[reason]),
+    });
+    this.online = new OnlineGame(
+      room,
+      { players: this.players, fruit: this.fruit, guards: this.guards, round: this.round, bounds: mapPixelBounds(this.map) },
+      (slots, guards) => {
+        this.players.startOnline(slots, room.me);
+        this.beginRound(guards);
+      },
+    );
+  }
+
+  /** Someone joined or left. */
+  private roomChanged(): void {
+    const room = this.online?.room;
+    if (!room) return;
+    if (this.inMenu) {
+      this.menus.showLobby({ code: room.code, members: room.members, me: room.me });
+      return;
+    }
+    if (!room.isHost || this.round.over) return;
+    // A fox whose player left mid-round disappears and leaves its fruit behind.
+    for (const p of [...this.players.players]) {
+      if (room.members.includes(p.index)) continue;
+      const { x, y } = p.character;
+      this.fruit.spill({ x, y }, p.basket);
+      this.players.remove(p.index);
+    }
+  }
+
+  private hostRound(): void {
+    const online = this.online;
+    if (!online?.room.isHost) return;
+    const slots = online.room.members;
+    const guards = this.settings.guards ? guardCount(slots.length) : 0;
+    online.hostBegin(slots, guards);
+    this.players.startOnline(slots, online.room.me);
+    this.beginRound(guards);
+  }
+
+  private leaveRoom(status: string): void {
+    this.online?.room.leave();
+    this.online = null;
+    if (!this.inMenu) this.clearGame();
+    this.menus.showOnline(status);
+  }
+
+  /** While someone types a room code, the game must not swallow the letters. */
+  private setTyping(active: boolean): void {
+    const kb = this.input.keyboard;
+    if (!kb) return;
+    kb.resetKeys();
+    kb.enabled = !active;
+    if (active) kb.disableGlobalCapture();
+    else kb.enableGlobalCapture();
   }
 
   private onResize(size: Phaser.Structs.Size): void {
@@ -217,11 +340,16 @@ export class WorldScene extends Phaser.Scene {
           controls: p.controls?.id ?? null,
           fruit: p.basket.length,
           immune: p.immune,
+          remote: p.remote !== null,
           anim: p.character.sprite.anims.currentAnim?.key ?? null,
           texture: p.character.sprite.texture.key,
           tag: p.character.tagFrame,
           ...p.character.motor.snapshot(),
         }));
+      },
+      get online() {
+        const room = scene.online?.room;
+        return room ? { code: room.code, me: room.me, members: room.members, stale: scene.online?.stale } : null;
       },
       get inMenu() {
         return scene.inMenu;

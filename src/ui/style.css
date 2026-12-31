@@ -38,13 +38,13 @@ body {
 }
 
 #menu {
+  overflow: auto;
   display: grid;
   place-items: center;
 }
 
-#menu[hidden],
-.screen[hidden] {
-  display: none;
+[hidden] {
+  display: none !important;
 }
 
 /* Hidden, not removed: the HUD measures the corner logo to avoid it. */
@@ -78,6 +78,75 @@ body {
     0 0 0 100vmax rgba(31, 58, 38, 0.45);
   color: #fff3dc;
   text-align: center;
+}
+
+#join-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--px) * 4);
+  font-size: calc(var(--px) * 5);
+}
+
+#join-form label {
+  flex-basis: 100%;
+}
+
+#room-code {
+  width: 6em;
+  padding: calc(var(--px) * 2);
+  border: var(--px) solid #6e4a5e;
+  border-radius: 0;
+  background: #fff3dc;
+  color: #2b1d2e;
+  font: inherit;
+  font-size: calc(var(--px) * 7);
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+#room-code:focus {
+  outline: var(--px) solid #3cc0b4;
+}
+
+.card #lobby-code {
+  font-size: calc(var(--px) * 18);
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  /* The spacing after the last letter would push the code off centre. */
+  margin-right: -0.2em;
+  user-select: text;
+}
+
+#lobby-foxes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(var(--px) * 3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: calc(var(--px) * 5);
+}
+
+#lobby-foxes li {
+  padding: var(--px) calc(var(--px) * 3);
+  border: var(--px) solid;
+}
+
+#net-status {
+  position: fixed;
+  top: 40%;
+  left: 50%;
+  margin: 0;
+  padding: 9px 18px;
+  transform: translateX(-50%);
+  background: #2b1d2e;
+  color: #fff3dc;
+  font-size: 16px;
 }
 
 #fox-counts {

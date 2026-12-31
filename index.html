@@ -15,10 +15,12 @@
         <div class="row"><span class="who p3">P3</span><span class="key">IJKL</span><span class="plus">+</span><span class="key">O</span><span class="who p4">P4</span><span class="key">Num 8456</span><span class="plus">+</span><span class="key">0</span><span class="key">Gamepad</span></div>
       </div>
     </div>
+    <p id="net-status" role="status" hidden>Waiting for the host…</p>
     <div id="menu" hidden>
       <div id="menu-title" class="screen" role="dialog" aria-label="Sweet Day-O menu" hidden>
         <img class="menu-logo" src="/assets/logo.png" alt="Sweet Day-O" />
         <button id="start-game" class="button" type="button">Start game</button>
+        <button id="play-online" class="button" type="button">Play online</button>
         <button id="open-settings" class="button" type="button">Settings</button>
       </div>
       <div id="menu-settings" class="screen card" role="dialog" aria-labelledby="settings-title" hidden>
@@ -38,9 +40,29 @@
         <p>The keyboard fits four foxes. A fifth needs a gamepad.</p>
         <button id="foxes-back" class="button" type="button">Back</button>
       </div>
+      <div id="menu-online" class="screen card" role="dialog" aria-labelledby="online-title" hidden>
+        <h2 id="online-title">Play online</h2>
+        <button id="create-room" class="button" type="button">Create a room</button>
+        <form id="join-form">
+          <label for="room-code">or enter a friend's code</label>
+          <input id="room-code" type="text" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" />
+          <button id="join-room" class="button" type="submit">Join</button>
+        </form>
+        <p id="online-status" role="status"></p>
+        <button id="online-back" class="button" type="button">Back</button>
+      </div>
+      <div id="menu-lobby" class="screen card" role="dialog" aria-labelledby="lobby-title" hidden>
+        <h2 id="lobby-title">Room code</h2>
+        <p id="lobby-code"></p>
+        <ul id="lobby-foxes" aria-label="Players"></ul>
+        <p id="lobby-hint" role="status"></p>
+        <button id="lobby-start" class="button" type="button">Start game</button>
+        <button id="lobby-leave" class="button" type="button">Leave room</button>
+      </div>
       <div id="menu-result" class="screen card" role="dialog" aria-labelledby="result-title" aria-describedby="result-message" hidden>
         <h2 id="result-title"></h2>
         <p id="result-message"></p>
+        <p id="result-wait" hidden>Waiting for the host to play again…</p>
         <button id="play-again" class="button" type="button">Play again</button>
         <button id="to-menu" class="button" type="button">Menu</button>
       </div>

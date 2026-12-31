@@ -1,4 +1,4 @@
-// Local multiplayer: up to five foxes on one screen.
+// The foxes: up to five on one screen, or one per person online.
 //
 // Each game starts with a chosen number of foxes. Fox 1-4 begin on their own
 // keyboard set (WASD, arrows, IJKL, numpad). Pressing a button on any other
@@ -6,6 +6,9 @@
 // someone playing alone can switch controls at any time. Every fox has its
 // own scarf colour and, with two or more, a "P#" tag. Foxes are kept close
 // enough to share the screen.
+//
+// Online, each person controls one fox with any control set and has their own
+// screen, so foxes can go anywhere. The others are moved by their owners.
 
 import Phaser from 'phaser';
 import { ASSET_KEYS } from '../assets/assetManifest.ts';
@@ -18,6 +21,8 @@ import { KEYBOARD_SCHEMES, KeyboardControls } from '../input/KeyboardControls.ts
 import type { PlayerControls } from '../input/PlayerControls.ts';
 import type { FruitKind } from '../fruit/fruitCatalog.ts';
 import { GUARD_TUNING } from '../guards/guardTuning.ts';
+import type { Pose } from '../online/gameProtocol.ts';
+import { RemoteMover } from '../online/RemoteMover.ts';
 import { type Spread, leashRect } from './groupLeash.ts';
 import { MAX_LOCAL_PLAYERS } from './playerColors.ts';
 
@@ -34,6 +39,8 @@ export interface LocalPlayer {
   stunned: number;
   immune: number;
   noPickup: number;
+  /** Set when somebody on another computer controls this fox. */
+  remote: RemoteMover | null;
 }
 
 /** Longest simulation step (s); longer frames are split into several steps. */
@@ -49,6 +56,7 @@ export class PlayerManager {
   private readonly keyboards: KeyboardControls[];
   private readonly pads = new Map<number, GamepadControls>();
   private polled: PlayerControls[] = [];
+  private sharedScreen = true;
   private spread: Spread = { w: Infinity, h: Infinity };
 
   constructor(scene: Phaser.Scene, world: CollisionWorld, spawnPoints: readonly Vec2[]) {
@@ -64,19 +72,67 @@ export class PlayerManager {
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.game.events.off(Phaser.Core.Events.BLUR, reset));
   }
 
-  /** Start over with `count` foxes at the spawn points. */
+  /** Start over with `count` foxes sharing this screen. */
   startGame(count: number): void {
     this.clear();
+    this.sharedScreen = true;
     const n = Math.min(MAX_LOCAL_PLAYERS, Math.max(1, count));
-    for (let index = 0; index < n; index++) {
-      const at = this.spawnPoints[index];
-      const character = new Character(this.scene, pipVariant(index), this.world, at.x, at.y);
-      const controls = this.keyboards[index] ?? null;
-      character.setMovementSource(controls);
-      if (n > 1) character.setTag(ASSET_KEYS.objects, `tag_${index + 1}`);
-      this.players.push({ index, character, controls, claimed: false, basket: [], stunned: 0, immune: 0, noPickup: 0 });
-    }
+    for (let index = 0; index < n; index++) this.add(index, this.keyboards[index] ?? null, false, n > 1);
+  }
+
+  /** Start over with one fox per person in an online room; `me` is ours. */
+  startOnline(slots: readonly number[], me: number): void {
+    this.clear();
+    this.sharedScreen = false;
+    for (const slot of slots) this.add(slot, slot === me ? this.keyboards[0] : null, slot !== me, slots.length > 1);
+  }
+
+  private add(index: number, controls: PlayerControls | null, remote: boolean, tagged: boolean): void {
+    const at = this.spawnPoints[index];
+    const character = new Character(this.scene, pipVariant(index), this.world, at.x, at.y);
+    character.setMovementSource(controls);
+    if (tagged) character.setTag(ASSET_KEYS.objects, `tag_${index + 1}`);
+    this.players.push({
+      index,
+      character,
+      controls,
+      claimed: false,
+      basket: [],
+      stunned: 0,
+      immune: 0,
+      noPickup: 0,
+      remote: remote ? new RemoteMover(character) : null,
+    });
     this.version++;
+  }
+
+  /** Take one fox out of the game (its player left the room). */
+  remove(index: number): LocalPlayer | null {
+    const i = this.players.findIndex((p) => p.index === index);
+    if (i < 0) return null;
+    const [gone] = this.players.splice(i, 1);
+    gone.character.destroy();
+    this.version++;
+    return gone;
+  }
+
+  /** Another player's fox moved. */
+  setRemotePose(index: number, pose: Pose): void {
+    this.players.find((p) => p.index === index)?.remote?.set(pose);
+  }
+
+  /** Guest: what the host says about a fox. Our own fox keeps its position. */
+  applyRemote(index: number, pose: Pose, carried: number, immune: number): void {
+    const p = this.players.find((q) => q.index === index);
+    if (!p) return;
+    p.remote?.set(pose);
+    if (p.basket.length !== carried) {
+      p.basket = Array.from({ length: carried }, () => 'apple');
+      this.version++;
+    }
+    // Immunity only ever jumps up when a guard has just caught this fox.
+    if (immune > p.immune + 1) p.stunned = GUARD_TUNING.stunSeconds;
+    p.immune = immune;
   }
 
   /** Remove every fox (back to the menu). */
@@ -144,14 +200,21 @@ export class PlayerManager {
     const sub = dt / steps;
     for (let s = 0; s < steps; s++) {
       for (const p of this.players) {
+        if (p.remote) continue;
         if (p.stunned > 0) {
           p.character.halt();
+          continue;
+        }
+        if (!this.sharedScreen) {
+          p.character.update(sub);
           continue;
         }
         const others = this.players.filter((o) => o !== p).map((o) => ({ x: o.character.x, y: o.character.y }));
         p.character.update(sub, leashRect(others, this.spread));
       }
     }
+
+    for (const p of this.players) p.remote?.update(dt);
 
     return this.players.filter((p) => p.stunned === 0 && p.controls?.isConnected() && p.controls.actionPressed());
   }
@@ -192,9 +255,10 @@ export class PlayerManager {
   /** A button was pressed on `c`: decide which fox, if any, it now controls. */
   private claim(c: PlayerControls): void {
     if (this.players.some((p) => p.claimed && p.controls === c)) return;
+    const mine = this.players.filter((p) => !p.remote);
     const fox =
-      this.players.length === 1
-        ? this.players[0]
+      mine.length === 1
+        ? mine[0]
         : (this.players.find((p) => !p.claimed && p.controls === c) ?? this.players.find((p) => !p.claimed));
     if (!fox) return;
     // Two foxes must never share one control set.

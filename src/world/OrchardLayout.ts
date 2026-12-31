@@ -190,7 +190,7 @@ function placeFarmstead(b: MapBuilder): void {
 
 function placeAppleOrchard(b: MapBuilder): void {
   b.fenceRect(8, 7, 28, 24, [[28, 16], [28, 17], [17, 24], [18, 24]]);
-  // The map has exactly 12 fruit trees in total, spread over the orchards.
+  // The map has exactly 15 fruit trees in total, three of each kind, spread over the orchards.
   for (const [x, y] of [[12, 11], [24, 13], [13, 21]]) b.place('tree_apple', x, y, { force: true });
   b.place('fruit_basket', 26, 18.8, { force: true });
   b.place('crate', 26.8, 15.2, { force: true });
@@ -245,7 +245,7 @@ function placePearPond(b: MapBuilder): void {
   b.place('dock_post', 22.75, 51.6, { force: true });
   b.walkableOverrides.push({ x: b.px(dockX) - 13, y: b.px(51) + 1, w: 26, h: b.px(7) + 8 });
   // Pear trees around the water.
-  for (const [x, y] of [[9, 44.5], [31, 58.8]]) b.place('tree_pear', x, y, { force: true });
+  for (const [x, y] of [[9, 44.5], [31, 58.8], [12, 60]]) b.place('tree_pear', x, y, { force: true });
   // Shore dressing: reeds on the bank, lily pads on the water.
   const water = b.terrain.water;
   for (let ty = 40; ty < 64; ty++) {
@@ -283,8 +283,8 @@ function placePeachOrangeOrchard(b: MapBuilder): void {
   b.fenceLine(63, 51, 63, 64);
   b.fenceLine(67, 46, 76, 46);
   b.fenceLine(80, 46, 90, 46);
-  for (const [x, y] of [[68, 53.5], [73.5, 61]]) b.place('tree_peach', x, y, { force: true });
-  for (const [x, y] of [[83, 53.5], [88, 61]]) b.place('tree_orange', x, y, { force: true });
+  for (const [x, y] of [[68, 53.5], [73.5, 61], [66.5, 62]]) b.place('tree_peach', x, y, { force: true });
+  for (const [x, y] of [[83, 53.5], [88, 61], [82, 62]]) b.place('tree_orange', x, y, { force: true });
   b.place('crate', 76.6, 53.2, { force: true });
   b.place('crate', 76.6, 54.1, { force: true });
   b.place('fruit_basket', 79.7, 58.4, { force: true });

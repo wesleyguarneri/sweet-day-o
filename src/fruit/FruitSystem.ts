@@ -14,8 +14,9 @@ import type { Rect, Vec2 } from '../collision/geometry.ts';
 import { DEPTH } from '../config/gameConfig.ts';
 import type { MapData } from '../world/MapData.ts';
 import { objectDef } from '../world/objectCatalog.ts';
-import { FRUIT_SPRITE, FRUIT_TUNING, type FruitKind, fruitFrame, fruitOfTree, fruitSpots } from './fruitCatalog.ts';
+import { FRUIT_KINDS, FRUIT_SPRITE, FRUIT_TUNING, type FruitKind, fruitFrame, fruitOfTree, fruitSpots } from './fruitCatalog.ts';
 import { FruitTreeState } from './FruitTreeState.ts';
+import type { FruitRows, LooseRow } from '../online/gameProtocol.ts';
 import { scatterSpots } from './scatter.ts';
 import { findLandingSpot } from './landing.ts';
 
@@ -35,6 +36,7 @@ interface FruitTree {
 }
 
 interface GroundFruit {
+  id: number;
   kind: FruitKind;
   x: number;
   y: number;
@@ -57,6 +59,11 @@ export class FruitSystem {
   private readonly random: () => number;
   /** Fruit on its way down, so a new round can cancel it. */
   private readonly falling = new Set<{ stop(): void }>();
+  /** Every fruit off the trees and not yet collected, in the form sent to guests. */
+  private readonly loose = new Map<number, LooseRow>();
+  private nextId = 1;
+  /** Bumped whenever a tree or loose fruit changes. */
+  revision = 0;
 
   /**
    * @param treeSprites map from "x,y" of each placed tree to its image, so
@@ -179,7 +186,9 @@ export class FruitSystem {
     });
   }
 
-  private fall(kind: FruitKind, img: Phaser.GameObjects.Image, land: Vec2): void {
+  private fall(kind: FruitKind, img: Phaser.GameObjects.Image, land: Vec2, id = this.nextId++): void {
+    this.loose.set(id, [id, FRUIT_KINDS.indexOf(kind), land.x, land.y, Math.round(img.x), Math.round(img.y)]);
+    this.revision++;
     const startX = img.x + FRUIT_SPRITE.w / 2;
     const startY = img.y + FRUIT_SPRITE.groundY;
     img.setOrigin(0.5, FRUIT_SPRITE.groundY / FRUIT_SPRITE.h);
@@ -203,7 +212,13 @@ export class FruitSystem {
         this.falling.delete(drop);
         img.setPosition(land.x, land.y);
         img.setDepth(DEPTH.objects + land.y);
-        const g: GroundFruit = { kind, x: land.x, y: land.y, image: img, shadow, collectible: false };
+        if (!this.loose.has(id)) {
+          // Guest: already collected on the host's screen.
+          img.destroy();
+          shadow.destroy();
+          return;
+        }
+        const g: GroundFruit = { id, kind, x: land.x, y: land.y, image: img, shadow, collectible: false };
         this.ground.push(g);
         // A tiny bounce, then it can be picked up.
         this.scene.tweens.add({
@@ -238,6 +253,51 @@ export class FruitSystem {
     });
   }
 
+  /** The whole fruit situation, for guests. */
+  rows(): FruitRows {
+    return {
+      trees: this.trees.map((t) => t.state.spots.reduce((mask, s, i) => (s.hanging ? mask | (1 << i) : mask), 0)),
+      loose: [...this.loose.values()],
+    };
+  }
+
+  /** Guest: make trees and ground match the host's, animating what changed. */
+  mirror(rows: FruitRows, foxes: readonly Collector[]): void {
+    this.trees.forEach((t, ti) => {
+      let shaken = false;
+      t.state.spots.forEach((spot, i) => {
+        const has = ((rows.trees[ti] ?? 0) & (1 << i)) !== 0;
+        if (has === spot.hanging) return;
+        spot.hanging = has;
+        if (has) {
+          const img = this.makeHanging(t, i).setAlpha(0);
+          this.scene.tweens.add({ targets: img, alpha: 1, duration: 400 });
+          t.hanging[i] = img;
+        } else {
+          t.hanging[i]?.destroy();
+          t.hanging[i] = null;
+          shaken = true;
+        }
+      });
+      if (shaken) this.wobble(t);
+    });
+
+    const current = new Set(rows.loose.map((row) => row[0]));
+    for (const id of [...this.loose.keys()]) if (!current.has(id)) this.loose.delete(id);
+    for (let gi = this.ground.length - 1; gi >= 0; gi--) {
+      const g = this.ground[gi];
+      if (current.has(g.id)) continue;
+      this.ground.splice(gi, 1);
+      this.collectAnimation(g, nearest(foxes, g));
+    }
+    for (const [id, kindIndex, x, y, fromX, fromY] of rows.loose) {
+      const kind = FRUIT_KINDS[kindIndex];
+      if (this.loose.has(id) || !kind) continue;
+      const img = this.scene.add.image(fromX, fromY, ASSET_KEYS.objects, fruitFrame(kind)).setOrigin(0, 0);
+      this.fall(kind, img, { x, y }, id);
+    }
+  }
+
   /** New round: clear the ground and fill every tree. */
   reset(): void {
     for (const drop of this.falling) drop.stop();
@@ -248,6 +308,8 @@ export class FruitSystem {
       g.shadow.destroy();
     }
     this.ground.length = 0;
+    this.loose.clear();
+    this.revision++;
     for (const t of this.trees) for (const i of t.state.refill()) t.hanging[i] = this.makeHanging(t, i);
   }
 
@@ -262,6 +324,7 @@ export class FruitSystem {
         img.setAlpha(0);
         this.scene.tweens.add({ targets: img, alpha: 1, duration: 400 });
         t.hanging[i] = img;
+        this.revision++;
       }
     }
 
@@ -280,6 +343,8 @@ export class FruitSystem {
       });
       if (who < 0) continue;
       this.ground.splice(gi, 1);
+      this.loose.delete(g.id);
+      this.revision++;
       picked.push({ collector: who, kind: g.kind });
       this.collectAnimation(g, collectors[who]);
     }
@@ -288,6 +353,7 @@ export class FruitSystem {
 
   /** Fruit hops up toward the collector's head and fades out. */
   private collectAnimation(g: GroundFruit, c: Collector): void {
+    this.scene.tweens.killTweensOf(g.image);
     g.shadow.destroy();
     g.image.setDepth(DEPTH.fallingFruit);
     this.scene.tweens.add({
@@ -300,4 +366,17 @@ export class FruitSystem {
       onComplete: () => g.image.destroy(),
     });
   }
+}
+
+function nearest(foxes: readonly Collector[], p: Vec2): Collector {
+  let best: Collector = p;
+  let bestD = Infinity;
+  for (const f of foxes) {
+    const d = Math.hypot(f.x - p.x, f.y - p.y);
+    if (d < bestD) {
+      best = f;
+      bestD = d;
+    }
+  }
+  return best;
 }

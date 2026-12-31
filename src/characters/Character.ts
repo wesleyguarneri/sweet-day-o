@@ -10,6 +10,7 @@ import type { MovementSource } from '../input/MovementSource.ts';
 import { characterAnimKey } from './CharacterAnimations.ts';
 import { CharacterMotor } from './CharacterMotor.ts';
 import type { CharacterDef } from './characterDefs.ts';
+import type { Direction } from './movement.ts';
 
 export class Character {
   readonly def: CharacterDef;
@@ -64,6 +65,15 @@ export class Character {
   update(dt: number, leash: Rect | null = null): void {
     const intent = this.source?.getMovement() ?? { x: 0, y: 0 };
     this.motor.step(intent.x, intent.y, dt, leash);
+    this.syncSprite();
+  }
+
+  /** Show exactly this pose (characters controlled from another computer). */
+  pose(x: number, y: number, facing: Direction, moving: boolean): void {
+    this.motor.x = x;
+    this.motor.y = y;
+    this.motor.facing = facing;
+    this.motor.moving = moving;
     this.syncSprite();
   }
 
