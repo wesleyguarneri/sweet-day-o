@@ -3,8 +3,8 @@
 A 2D pixel-art orchard game, built one milestone at a time.
 
 **Current milestone — Phase 5: Online rooms.** One to five foxes work together to gather fruit (30
-per fox) before three minutes run out, while computer-controlled wolf guards hunt them through an
-orchard of hedge lanes and alleys. Play on one screen, or online in a private room with a 4-letter
+per fox) before three minutes run out, while computer-controlled wolf guards hunt them through a
+village of woods, ponds, hedges and homes. Play on one screen, or online in a private room with a 4-letter
 code. There are no pressure plates or carrying limits yet.
 
 ## Running
@@ -40,7 +40,7 @@ npm run dev        # http://localhost:5173
   The same tree can be shaken again after 0.6 s.
 - **Collecting:** walk over fruit on the ground. If several players are close, the nearest one gets
   it. The panels in the top-right show each player's count.
-- **Regrowth:** picked spots regrow fruit after 60 s. The map has 15 fruit trees, three each of apple, cherry,
+- **Regrowth:** picked spots regrow fruit after 60 s. The map has 12 fruit trees: apple, cherry,
   orange, peach and pear, with 3 fruit (60% of trees), 4 (30%) or 5 (10%),
   rolled again every round.
 - **Shared screen:** everyone stays on one screen. The camera zooms out in whole-number steps (down
@@ -103,7 +103,9 @@ src/
   assets/assetManifest.ts    asset loading
   scenes/                    BootScene (load) → WorldScene (composition only)
   world/
-    OrchardLayout.ts         the authored map (regions, paths, orchards, buildings)
+    maps.ts                  every map, and which one is used (ACTIVE_MAP)
+    VillageLayout.ts         the current map, made from a hand-drawn sketch
+    OrchardLayout.ts         the first map, kept as a backup
     MapBuilder.ts            validated object placement, fences, terrain painting
     MapData.ts               engine-agnostic map format (regions, spawn points…)
     TerrainField.ts          dual-grid terrain + shoreline-accurate point test
@@ -156,5 +158,7 @@ public/assets/               generated art (committed)
 
 - **Gameplay objects:** `MapData.regions` names every area, so fruit spawns and hunter patrols can
   hook onto them. New object kinds are one entry in `objectCatalog.ts`.
+- **Switching maps:** set `ACTIVE_MAP` in `src/world/maps.ts` to `'orchard'` for the first map or
+  `'village'` for the current one. With `npm run dev`, `?map=orchard` previews it without a change.
 - **More maps:** anything that produces `MapData` works, whether it's another authored layout or a
   Tiled/JSON loader.

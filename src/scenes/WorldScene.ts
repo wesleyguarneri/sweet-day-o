@@ -23,7 +23,7 @@ import { AmbientLife } from '../world/AmbientLife.ts';
 import { DebugOverlay } from '../world/DebugOverlay.ts';
 import { type MapData, mapPixelBounds } from '../world/MapData.ts';
 import { MapRenderer } from '../world/MapRenderer.ts';
-import { buildOrchardMap, MENU_TOUR } from '../world/OrchardLayout.ts';
+import { ACTIVE_MAP, MAPS } from '../world/maps.ts';
 import { buildCollisionWorld, buildSightWorld } from '../world/worldCollision.ts';
 
 /** How fast the camera drifts over the map behind the start menu (px/s). */
@@ -64,7 +64,10 @@ export class WorldScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.map = buildOrchardMap();
+    // While developing, ?map=orchard (or village) previews another map.
+    const asked = import.meta.env.DEV ? new URLSearchParams(window.location.search).get('map') : null;
+    const entry = MAPS[asked === 'orchard' || asked === 'village' ? asked : ACTIVE_MAP];
+    this.map = entry.build();
     const renderer = new MapRenderer(this, this.map);
     renderer.build();
     this.collision = buildCollisionWorld(this.map);
@@ -92,7 +95,7 @@ export class WorldScene extends Phaser.Scene {
     );
 
     const T = this.map.tileSize;
-    this.tour = new ScenicPath(MENU_TOUR.map(([x, y]) => ({ x: x * T, y: y * T })));
+    this.tour = new ScenicPath(entry.tour.map(([x, y]) => ({ x: x * T, y: y * T })));
     this.menus = new Menus(this.settings, {
       start: (foxes, mine) => this.startGame(foxes, mine),
       playAgain: () => this.playAgain(),

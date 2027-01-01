@@ -26,10 +26,10 @@ export function fruitFrame(kind: FruitKind): string {
 /** Fruit sprites are 12x12; the centre hangs on the tree's spot, and groundY is the bottom row. */
 export const FRUIT_SPRITE = { w: 12, h: 12, spotX: 6, spotY: 6, groundY: 11 } as const;
 
-// Where fruit hangs, in tree-sprite pixels (32x40): five spots, spaced so the
-// fruit barely touches. Converted to offsets from the tree sprite's anchor.
-const SPOTS: readonly [number, number][] = [[8, 8], [23, 7], [16, 14], [7, 20], [25, 19]];
-const TREE_ANCHOR = { x: 16, y: 37 };
+// Where fruit hangs, in tree-sprite pixels (48x56): five spots, spread over
+// the canopy. Converted to offsets from the tree sprite's anchor.
+const SPOTS: readonly [number, number][] = [[13, 12], [34, 11], [24, 20], [11, 27], [36, 27]];
+const TREE_ANCHOR = { x: 24, y: 52 };
 
 /** Places on a tree where fruit can hang: the most it can hold. */
 export const FRUIT_PER_TREE = SPOTS.length;
@@ -62,7 +62,7 @@ export const FRUIT_TUNING = {
   /** Seconds before the same tree can be shaken again. */
   shakeCooldown: 0.6,
   /** Max distance (px) from a player's feet to a trunk centre to shake it. */
-  shakeReach: 22,
+  shakeReach: 26,
   /** Seconds for an empty spot to grow a new fruit. */
   regrowSeconds: 60,
   /** A player collects ground fruit within this distance (px) of their feet. */
@@ -70,8 +70,8 @@ export const FRUIT_TUNING = {
   /** Fruit avoids landing this close (px) to any character (pickupRadius + 4). */
   landingClearance: 14,
   /** Ground fruit lands this far (px) from the trunk. */
-  landingMin: 12,
-  landingMax: 28,
+  landingMin: 14,
+  landingMax: 32,
   /** Seconds a falling fruit takes to reach the ground. */
   fallTime: 0.42,
   /** Safety cap on fruit lying on the ground at once. */

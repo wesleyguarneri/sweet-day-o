@@ -49,6 +49,20 @@ export class TerrainField {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) this.set(x, y, value);
   }
 
+  /** Fill every cell whose sample lies inside the polygon. */
+  fillPolygon(points: readonly Vec2[], value = true): void {
+    for (let y = 0; y < this.height; y++) {
+      for (let x = 0; x < this.width; x++) {
+        let inside = false;
+        points.forEach((a, i) => {
+          const b = points[(i + 1) % points.length];
+          if (a.y > y !== b.y > y && x < a.x + ((y - a.y) / (b.y - a.y)) * (b.x - a.x)) inside = !inside;
+        });
+        if (inside) this.set(x, y, value);
+      }
+    }
+  }
+
   /**
    * Stamp a smooth path (Catmull-Rom through the control points) with the
    * given radius, in tile units.

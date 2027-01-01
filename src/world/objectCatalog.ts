@@ -44,7 +44,7 @@ function def(
   return { frame, w, h, ax, ay, layer, colliders, tag };
 }
 
-const FRUIT_TREE_BOX = [r(-5, -5, 10, 6)];
+const FRUIT_TREE_BOX = [r(-7, -6, 14, 7)];
 const SMALL_PROP_BOX = [r(-6, -6, 12, 6)];
 
 /** Fence collider from its connection mask (N=1, E=2, S=4, W=8). Anchor = tile bottom-centre - 1px. */
@@ -70,18 +70,22 @@ const HEDGES = Object.fromEntries(
 );
 
 export const OBJECTS = {
-  // Fruit trees (32x40). Only the trunk is solid.
-  tree_apple: def('tree_apple', 32, 40, 16, 37, 'tree', FRUIT_TREE_BOX),
-  tree_orange: def('tree_orange', 32, 40, 16, 37, 'tree', FRUIT_TREE_BOX),
-  tree_pear: def('tree_pear', 32, 40, 16, 37, 'tree', FRUIT_TREE_BOX),
-  tree_cherry: def('tree_cherry', 32, 40, 16, 37, 'tree', FRUIT_TREE_BOX),
-  tree_peach: def('tree_peach', 32, 40, 16, 37, 'tree', FRUIT_TREE_BOX),
+  // Fruit trees (48x56). Only the trunk is solid.
+  tree_apple: def('tree_apple', 48, 56, 24, 52, 'tree', FRUIT_TREE_BOX),
+  tree_orange: def('tree_orange', 48, 56, 24, 52, 'tree', FRUIT_TREE_BOX),
+  tree_pear: def('tree_pear', 48, 56, 24, 52, 'tree', FRUIT_TREE_BOX),
+  tree_cherry: def('tree_cherry', 48, 56, 24, 52, 'tree', FRUIT_TREE_BOX),
+  tree_peach: def('tree_peach', 48, 56, 24, 52, 'tree', FRUIT_TREE_BOX),
   tree_oak: def('tree_oak', 48, 56, 24, 52, 'tree', [r(-7, -6, 14, 7)]),
   tree_pine: def('tree_pine', 32, 48, 16, 45, 'tree', [r(-5, -5, 10, 6)]),
   tree_pine_b: def('tree_pine_b', 32, 48, 16, 45, 'tree', [r(-5, -5, 10, 6)]),
 
+  tree_birch: def('tree_birch', 32, 48, 16, 45, 'tree', [r(-4, -5, 8, 6)]),
+
   bush: def('bush', 16, 16, 8, 14, 'plant', [r(-6, -6, 12, 7)]),
   bush_berry: def('bush_berry', 16, 16, 8, 14, 'plant', [r(-6, -6, 12, 7)]),
+  bush_rose: def('bush_rose', 16, 16, 8, 14, 'plant', [r(-6, -6, 12, 7)]),
+  bush_hydrangea: def('bush_hydrangea', 16, 16, 8, 14, 'plant', [r(-6, -6, 12, 7)]),
   bush_large: def('bush_large', 32, 20, 16, 18, 'plant', [r(-14, -8, 28, 9)]),
 
   rock_small: def('rock_small', 16, 12, 8, 10, 'rock', [r(-6, -5, 12, 6)]),
@@ -99,6 +103,11 @@ export const OBJECTS = {
   flowers_pink: def('flowers_pink', 16, 16, 8, 14, 'plant'),
   flowers_purple: def('flowers_purple', 16, 16, 8, 14, 'plant'),
   tulips: def('tulips', 16, 16, 8, 14, 'plant'),
+  lavender: def('lavender', 16, 16, 8, 14, 'plant'),
+  foxgloves: def('foxgloves', 16, 16, 8, 14, 'plant'),
+  daisies: def('daisies', 16, 16, 8, 14, 'plant'),
+  irises: def('irises', 16, 16, 8, 14, 'plant'),
+  fern: def('fern', 16, 16, 8, 14, 'plant'),
   sunflower: def('sunflower', 16, 24, 8, 22, 'plant'),
   mushrooms: def('mushrooms', 16, 16, 8, 14, 'plant'),
   grass_tuft: def('grass_tuft', 16, 16, 8, 14, 'plant'),
@@ -110,6 +119,8 @@ export const OBJECTS = {
   // Buildings & structures.
   cottage_red: def('cottage_red', 48, 48, 24, 45, 'building', [r(-20, -18, 40, 18)]),
   cottage_blue: def('cottage_blue', 48, 48, 24, 45, 'building', [r(-20, -18, 40, 18)]),
+  cottage_green: def('cottage_green', 48, 48, 24, 45, 'building', [r(-20, -18, 40, 18)]),
+  cottage_gold: def('cottage_gold', 48, 48, 24, 45, 'building', [r(-20, -18, 40, 18)]),
   barn: def('barn', 64, 64, 32, 61, 'building', [r(-28, -27, 56, 27)]),
   shed: def('shed', 32, 32, 16, 30, 'building', [r(-12, -13, 24, 13)]),
   windmill: {
@@ -127,6 +138,9 @@ export const OBJECTS = {
   market_stall: def('market_stall', 32, 32, 16, 30, 'building', [r(-14, -11, 28, 11)]),
 
   // Props.
+  picket: def('picket', 16, 16, 8, 14, 'fence', [r(-8, -5, 16, 5)]),
+  mailbox: def('mailbox', 16, 16, 8, 14, 'prop', [r(-2, -3, 4, 3)]),
+  stepstones: def('stepstones', 16, 16, 8, 14, 'plant', [], 'decal'),
   haybale: def('haybale', 16, 16, 8, 14, 'prop', SMALL_PROP_BOX),
   crate: def('crate', 16, 16, 8, 14, 'prop', SMALL_PROP_BOX),
   barrel: def('barrel', 16, 16, 8, 14, 'prop', [r(-5, -5, 10, 5)]),
@@ -140,6 +154,8 @@ export const OBJECTS = {
 
   // Dock over water: decal under characters; walkable area comes from the layout.
   dock: def('dock', 32, 16, 16, 0, 'prop', [], 'decal'),
+  /** East-west bridge segment; anchored at its left end, halfway down. */
+  bridge: def('bridge', 16, 32, 0, 16, 'prop', [], 'decal'),
   dock_post: def('dock_post', 16, 16, 8, 14, 'prop'),
 
   ...FENCES,

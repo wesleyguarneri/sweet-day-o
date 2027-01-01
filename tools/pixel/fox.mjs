@@ -10,6 +10,11 @@ export const DIRECTIONS = ['down', 'up', 'left', 'right'];
 
 export const SCARF_TEAL = { s: '#3cc0b4', S: '#238a86' };
 
+/** Mix a #rrggbb colour halfway to white. */
+function lighten(hex) {
+  return '#' + [1, 3, 5].map((i) => Math.round((parseInt(hex.slice(i, i + 2), 16) + 255) / 2).toString(16).padStart(2, '0')).join('');
+}
+
 function palette(scarf = SCARF_TEAL) {
   return {
     o: '#3a2030',
@@ -24,6 +29,7 @@ function palette(scarf = SCARF_TEAL) {
     b: '#6a3a2a',
     s: scarf.s,
     S: scarf.S,
+    t: lighten(scarf.s),
   };
 }
 
@@ -123,6 +129,28 @@ const SIDE_TAIL = [
 const SIDE_TAIL_Y = 10;
 const SIDE_EYES = { rows: [6, 7], cols: [10, 11] };
 
+// Scarf: a thick wrap round the neck (from row 10) with a loose end that moves.
+const SCARF_Y = 10;
+const WRAP_FRONT = ['..ottsssssssSo..', '.osttssssssssSo.', '.oSSSSSSSSSSSSo.'];
+const WRAP_SIDE = ['....ottssssSo...', '....osttsssSo...', '....oSSSSSSSo...'];
+const END_FRONT = ['osssSo', 'otssSo', 'osssSo', 'oSoSSo', '.o.oo.'];
+const END_SIDE_HANGING = ['.ooo', 'osss', 'otsS', 'osSo', 'oSo.', '.o..'];
+const END_SIDE_FLYING = ['ooo..', 'ttsoo', 'sssss', 'oSSSS', '.oooo'];
+
+function drawScarf(img, ox, oy, dir, mode, f, pal) {
+  const y = oy + SCARF_Y;
+  if (dir === 'right') {
+    // Streams out behind while walking, hangs down at rest.
+    if (mode === 'walk') img.paint(END_SIDE_FLYING, pal, ox, y + (f % 2 ? -1 : 0));
+    else img.paint(END_SIDE_HANGING, pal, ox + 2, y + 1);
+    img.paint(WRAP_SIDE, pal, ox, y);
+    return;
+  }
+  const sway = mode === 'walk' ? [1, 0, -1, 0][f] : 0;
+  img.paint(END_FRONT, pal, ox + (dir === 'down' ? 3 : 8) + sway, y + 2);
+  img.paint(WRAP_FRONT, pal, ox, y);
+}
+
 // --- frame composition --------------------------------------------------------
 
 function blink(rows, eyes) {
@@ -216,6 +244,7 @@ function composeFrame(img, ox, oy, dir, mode, f, pal) {
   img.paint(body.slice(0, 11), pal, ox, oy + bodyDy + headDip);
 
   if (dir === 'up') img.paint(UP_TAIL, pal, ox + tailDx, oy + UP_TAIL_Y + bodyDy);
+  drawScarf(img, ox, oy + bodyDy, dir, mode, f, pal);
 }
 
 export function buildFoxSheet(scarf = SCARF_TEAL) {

@@ -131,18 +131,23 @@ function trunk(img, x0, y0, w, h) {
 
 function fruitTree(kind) {
   const tones = kind === 'cherry' ? LEAF_CHERRY : LEAF;
-  return compose(32, 40, {
-    shadow: ellipseShadow(16, 37, 11, 3),
+  return compose(48, 56, {
+    shadow: ellipseShadow(24, 52, 16, 4),
     draw: (img) => {
-      trunk(img, 13, 22, 6, 16);
+      trunk(img, 20, 32, 8, 21);
+      // low forks
+      img.line(20, 38, 15, 32, BARK[2]);
+      img.line(20, 39, 15, 33, BARK[1]);
+      img.line(27, 37, 32, 31, BARK[2]);
+      img.line(27, 38, 32, 32, BARK[1]);
       lumps(img, [
-        [9, 20, 7, 5.5, -0.15],
-        [23, 20, 7, 5.5, -0.15],
-        [16, 22, 8, 5, -0.2],
-        [16, 14, 13, 9.5],
-        [10, 10, 7, 6, 0.05],
-        [22, 10, 7, 6, 0.05],
-        [16, 6.5, 7.5, 5.5, 0.1],
+        [12, 28, 10.5, 8, -0.15],
+        [36, 28, 10.5, 8, -0.15],
+        [24, 31, 12, 7.5, -0.2],
+        [24, 20, 20, 14],
+        [14, 14, 10.5, 9, 0.05],
+        [34, 14, 10.5, 9, 0.05],
+        [24, 9.5, 11.5, 8, 0.1],
       ], tones);
     },
   });
@@ -1009,6 +1014,21 @@ function dock() {
   });
 }
 
+/** One 16x32 segment of a bridge running east-west; planks run north-south. */
+function bridge() {
+  return compose(16, 32, {
+    draw: (img) => {
+      for (let x = 0; x < 16; x++) {
+        const p = x % 4;
+        img.vline(x, 2, 29, p === 3 ? WOOD[0] : p === 0 ? WOOD[4] : WOOD[3]);
+      }
+      img.hline(0, 15, 2, WOOD[1]);
+      img.hline(0, 15, 29, WOOD[1]);
+    },
+    outline: '#3a2418',
+  });
+}
+
 function dockPost() {
   return compose(16, 16, {
     draw: (img) => {
@@ -1017,6 +1037,153 @@ function dockPost() {
       img.fillEllipse(8, 3.5, 2, 1.2, WOOD[4]);
       img.hline(5, 10, 13, '#7cc4e8');
     },
+  });
+}
+
+// --- village flora and garden things ---------------------------------------------
+
+/** A pale-barked birch (32x48) with a loose, light crown. */
+function birchTree() {
+  return compose(32, 48, {
+    shadow: ellipseShadow(16, 45, 9, 3),
+    draw: (img) => {
+      img.fillRect(14, 24, 4, 22, '#e8e6dc');
+      img.vline(17, 24, 45, '#b9b8b0');
+      for (const [x, y] of [[14, 30], [16, 34], [14, 38], [15, 42]]) img.hline(x, x + 1, y, '#4a4440');
+      lumps(img, [
+        [10, 26, 6, 6, -0.15],
+        [22, 25, 6, 6, -0.15],
+        [16, 18, 11, 11],
+        [12, 11, 6, 6, 0.05],
+        [19, 8, 6.5, 6.5, 0.1],
+      ], LEAF_CHERRY);
+    },
+  });
+}
+
+function stems(img, list) {
+  for (const [x, top] of list) {
+    img.vline(x, top, 14, GRASS.deep);
+    img.set(x - 1, 13, GRASS.dark);
+    img.set(x + 1, 12, GRASS.light);
+  }
+}
+
+/** Tall flower spikes: lavender or foxgloves. */
+function spikes(P) {
+  return compose(16, 16, {
+    draw: (img) => {
+      const list = [[3, 5], [6, 2], [9, 4], [12, 1], [14, 6]];
+      stems(img, list);
+      for (const [x, top] of list) {
+        for (let y = top; y < top + 7; y++) {
+          img.set(x, y, P[(y - top) % 3 === 0 ? 2 : 1]);
+          if (y > top + 1) img.set(x + ((y & 1) ? 1 : -1), y, P[y & 1 ? 0 : 1]);
+        }
+      }
+    },
+    outline: null,
+  });
+}
+
+function daisies() {
+  return compose(16, 16, {
+    draw: (img) => {
+      const list = [[3, 7], [8, 4], [12, 8], [6, 11], [13, 12]];
+      for (const [x, y] of list) {
+        img.vline(x, y + 1, y + 3, GRASS.deep);
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) img.set(x + dx, y + dy, dy > 0 ? '#d4d8e4' : '#ffffff');
+        img.set(x, y, GOLD[2]);
+      }
+    },
+    outline: null,
+  });
+}
+
+function irises() {
+  return compose(16, 16, {
+    draw: (img) => {
+      const list = [[4, 5], [8, 2], [12, 6]];
+      for (const [x, y] of list) {
+        img.line(x - 2, y + 4, x, 14, GRASS.light);
+        img.line(x + 2, y + 5, x, 14, GRASS.dark);
+        img.vline(x, y + 2, 14, GRASS.deep);
+        img.paint(['.b.', 'bcb', 'aga'], { a: FLOWERS.blue[0], b: FLOWERS.blue[1], c: FLOWERS.blue[2], g: GOLD[2] }, x - 1, y - 1);
+      }
+    },
+    outline: null,
+  });
+}
+
+function fern() {
+  return compose(16, 16, {
+    draw: (img) => {
+      for (const [dx, dy, tone] of [[-6, -4, GRASS.dark], [6, -4, GRASS.deep], [-4, -9, GRASS.light], [4, -9, GRASS.dark], [0, -11, GRASS.light]]) {
+        for (let k = 0; k <= 10; k++) {
+          const t = k / 10;
+          const x = Math.round(8 + dx * t);
+          const y = Math.round(14 + dy * Math.sin(t * Math.PI * 0.6));
+          img.set(x, y, tone);
+          if (k % 2 && k < 9) { img.set(x - 1, y + 1, tone); img.set(x + 1, y - 1, tone); }
+        }
+      }
+    },
+    outline: null,
+  });
+}
+
+/** A bush in bloom. */
+function bloomBush(P) {
+  return compose(16, 16, {
+    shadow: ellipseShadow(8, 14, 7, 2),
+    draw: (img) => {
+      lumps(img, [[4.5, 11, 4, 3.5, -0.1], [11.5, 11, 4, 3.5, -0.1], [8, 9.5, 6.5, 5], [8, 6.5, 4.5, 3.5, 0.1]], BUSH);
+      for (const [x, y] of [[4, 8], [8, 4], [10, 8], [6, 11], [12, 11]]) {
+        img.fillRect(x - 1, y, 3, 2, P[1]);
+        img.hline(x - 1, x, y, P[2]);
+        img.set(x + 1, y + 1, P[0]);
+      }
+    },
+  });
+}
+
+/** White picket garden fence, one tile wide. */
+function picket() {
+  return compose(16, 16, {
+    draw: (img) => {
+      img.hline(0, 15, 8, '#dfe3ea');
+      img.hline(0, 15, 12, '#c3c8d4');
+      for (const x of [1, 5, 9, 13]) {
+        img.fillRect(x, 5, 2, 10, '#ffffff');
+        img.vline(x + 1, 6, 14, '#cfd4de');
+        img.set(x, 4, '#ffffff');
+      }
+    },
+  });
+}
+
+function mailbox() {
+  return compose(16, 16, {
+    shadow: ellipseShadow(8, 14.5, 3, 1),
+    draw: (img) => {
+      img.fillRect(7, 8, 2, 7, WOOD[2]);
+      img.fillRect(4, 3, 8, 5, ROOF_BLUE[3]);
+      img.hline(5, 10, 2, ROOF_BLUE[4]);
+      img.hline(4, 11, 7, ROOF_BLUE[1]);
+      img.vline(12, 2, 5, FLOWERS.red[1]);
+    },
+  });
+}
+
+function stepstones() {
+  return compose(16, 16, {
+    draw: (img) => {
+      for (const [x, y, rx] of [[5, 4, 3.5], [11, 8, 3.5], [5, 13, 3]]) {
+        img.fillEllipse(x, y + 0.7, rx, 2, STONE[1]);
+        img.fillEllipse(x, y, rx, 1.8, STONE[3]);
+      }
+    },
+    outline: null,
   });
 }
 
@@ -1053,6 +1220,19 @@ export function buildObjectSprites() {
   for (let m = 0; m < 16; m++) s[`hedge_${m}`] = hedge(m);
   s.cottage_red = cottage(ROOF_RED);
   s.cottage_blue = cottage(ROOF_BLUE);
+  s.cottage_green = cottage([...ROOF_GREEN, '#86cc94']);
+  s.cottage_gold = cottage(['#6e4414', '#9a661e', '#c98d2c', '#e4b04a', '#f6d27c']);
+  s.tree_birch = birchTree();
+  s.lavender = spikes(FLOWERS.purple);
+  s.foxgloves = spikes(FLOWERS.pink);
+  s.daisies = daisies();
+  s.irises = irises();
+  s.fern = fern();
+  s.bush_rose = bloomBush(FLOWERS.red);
+  s.bush_hydrangea = bloomBush(FLOWERS.blue);
+  s.picket = picket();
+  s.mailbox = mailbox();
+  s.stepstones = stepstones();
   s.barn = barn();
   s.shed = shed();
   s.windmill = windmillBase();
@@ -1071,6 +1251,7 @@ export function buildObjectSprites() {
   s.pumpkin = pumpkin();
   s.cabbage = cabbage();
   s.dock = dock();
+  s.bridge = bridge();
   s.dock_post = dockPost();
   return s;
 }

@@ -80,6 +80,10 @@ export class MapBuilder {
     this.terrain[layer].fillEllipse(cx - 0.5, cy - 0.5, rx, ry, value);
   }
 
+  polygon(layer: TerrainLayerId, points: readonly (readonly [number, number])[]): void {
+    this.terrain[layer].fillPolygon(points.map(([x, y]) => ({ x: x - 0.5, y: y - 0.5 })));
+  }
+
   fillTiles(layer: TerrainLayerId, x0: number, y0: number, x1: number, y1: number, value = true): void {
     this.terrain[layer].fillRect(x0, y0, x1, y1, value);
   }
@@ -242,6 +246,11 @@ export class MapBuilder {
         (this.hasHedge(x, y - 1) ? 1 : 0) | (this.hasHedge(x + 1, y) ? 2 : 0) | (this.hasHedge(x, y + 1) ? 4 : 0) | (this.hasHedge(x - 1, y) ? 8 : 0);
       this.placePx(hedgeKind(mask), this.px(x) + this.T / 2, this.px(y) + this.T - 1, { force: true });
     }
+  }
+
+  /** Hedge filling a rectangle of tiles (inclusive). */
+  hedgeRect(x0: number, y0: number, x1: number, y1: number): void {
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) this.addHedge(x, y);
   }
 
   // --- misc --------------------------------------------------------------------------

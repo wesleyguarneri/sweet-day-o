@@ -8,7 +8,7 @@ import { worldColliders, objectDef } from './objectCatalog.ts';
  */
 const SHORE_MARGIN = 0.08;
 
-/** What guards can't see through: hedges and buildings. */
+/** What guards can't see through: hedges, buildings and thick woods. */
 export function buildSightWorld(map: MapData): CollisionWorld {
   const world = new CollisionWorld(mapPixelBounds(map));
   for (const o of map.objects) {
@@ -16,6 +16,7 @@ export function buildSightWorld(map: MapData): CollisionWorld {
     if (tag !== 'hedge' && tag !== 'building') continue;
     for (const c of worldColliders(o.kind, o.x, o.y, o.flipX)) world.addStatic(c, tag);
   }
+  for (const r of map.blockers) world.addStatic(r, 'boundary');
   return world;
 }
 
