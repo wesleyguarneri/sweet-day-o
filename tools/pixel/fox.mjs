@@ -1,11 +1,15 @@
 // "Pip" — the original fox-cub character for Sweet Day-O.
-// Spritesheet: 16x20 frames, 8 columns (idle 0-3, walk 0-3) x 4 rows
+// The fox is 16x20, drawn inside 24x22 frames so its tail, scarf and ears have
+// room to move. Spritesheet: 8 columns (idle 0-3, walk 0-3) x 4 rows
 // (down, up, left, right). Mirrored in src/characters/characterDefs.ts.
 
 import { Img } from './canvas.mjs';
 
-export const FRAME_W = 16;
-export const FRAME_H = 20;
+export const FRAME_W = 24;
+export const FRAME_H = 22;
+/** Where the 16x20 drawing sits inside its frame. */
+const PAD_X = 4;
+const PAD_Y = 2;
 export const DIRECTIONS = ['down', 'up', 'left', 'right'];
 
 export const SCARF_TEAL = { s: '#3cc0b4', S: '#238a86' };
@@ -57,11 +61,11 @@ const DOWN_BODY = [
 ];
 const DOWN_TAIL = [
   // drawn behind the body, peeking out on the right
-  '..............oo',
-  '.............oOo',
-  '.............oOo',
-  '.............oco',
-  '..............o.',
+  '..............ooo.',
+  '.............oOOOo',
+  '.............oOOro',
+  '.............occCo',
+  '..............ooo.',
 ];
 const DOWN_TAIL_Y = 11;
 const DOWN_EYES = { rows: [6, 7], cols: [4, 5, 10, 11] };
@@ -99,10 +103,10 @@ const UP_TAIL_Y = 11;
 
 const SIDE_BODY = [
   // facing right
-  '................',
-  '......oo..oo....',
-  '.....oOpooOpo...',
-  '.....oOOOOOOo...',
+  '.....oo...oo....',
+  '....oOOo.oOOo...',
+  '....oOpOoOOpOo..',
+  '....oOpOOOOpOo..',
   '....oOOhhhOOOo..',
   '...oOOOOOOOOOo..',
   '...oOOOOOOwkOOo.',
@@ -135,13 +139,13 @@ const WRAP_FRONT = ['..ottsssssssSo..', '.osttssssssssSo.', '.oSSSSSSSSSSSSo.'];
 const WRAP_SIDE = ['....ottssssSo...', '....osttsssSo...', '....oSSSSSSSo...'];
 const END_FRONT = ['osssSo', 'otssSo', 'osssSo', 'oSoSSo', '.o.oo.'];
 const END_SIDE_HANGING = ['.ooo', 'osss', 'otsS', 'osSo', 'oSo.', '.o..'];
-const END_SIDE_FLYING = ['ooo..', 'ttsoo', 'sssss', 'oSSSS', '.oooo'];
+const END_SIDE_FLYING = ['.ooo...', 'otttsoo', 'ossssss', '.oSSSSS', '..ooooo'];
 
 function drawScarf(img, ox, oy, dir, mode, f, pal) {
   const y = oy + SCARF_Y;
   if (dir === 'right') {
     // Streams out behind while walking, hangs down at rest.
-    if (mode === 'walk') img.paint(END_SIDE_FLYING, pal, ox, y + (f % 2 ? -1 : 0));
+    if (mode === 'walk') img.paint(END_SIDE_FLYING, pal, ox - 2, y + (f % 2 ? -1 : 0));
     else img.paint(END_SIDE_HANGING, pal, ox + 2, y + 1);
     img.paint(WRAP_SIDE, pal, ox, y);
     return;
@@ -250,18 +254,18 @@ function composeFrame(img, ox, oy, dir, mode, f, pal) {
 export function buildFoxSheet(scarf = SCARF_TEAL) {
   const pal = palette(scarf);
   const sheet = new Img(FRAME_W * 8, FRAME_H * 4);
-  const right = new Img(FRAME_W * 8, FRAME_H);
   for (let i = 0; i < 8; i++) {
     const mode = i < 4 ? 'idle' : 'walk';
-    const f = i % 4;
-    composeFrame(sheet, i * FRAME_W, 0, 'down', mode, f, pal);
-    composeFrame(sheet, i * FRAME_W, FRAME_H, 'up', mode, f, pal);
-    composeFrame(right, i * FRAME_W, 0, 'right', mode, f, pal);
-  }
-  // Row 2 = left (mirrored per frame), row 3 = right.
-  for (let i = 0; i < 8; i++) {
-    sheet.blit(right, i * FRAME_W, FRAME_H * 2, { flipX: true, sx: i * FRAME_W, sy: 0, sw: FRAME_W, sh: FRAME_H });
-    sheet.blit(right, i * FRAME_W, FRAME_H * 3, { sx: i * FRAME_W, sy: 0, sw: FRAME_W, sh: FRAME_H });
+    const put = (dir, row, flipX = false) => {
+      // Its own image, so nothing can spill into the next frame.
+      const frame = new Img(FRAME_W, FRAME_H);
+      composeFrame(frame, PAD_X, PAD_Y, dir, mode, i % 4, pal);
+      sheet.blit(frame, i * FRAME_W, row * FRAME_H, { flipX });
+    };
+    put('down', 0);
+    put('up', 1);
+    put('right', 2, true); // left is right, mirrored
+    put('right', 3);
   }
   return sheet;
 }

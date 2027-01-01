@@ -33,7 +33,7 @@ npm run dev        # http://localhost:5173
 - **Goal:** 30 fruit per fox, all together, within 3 minutes. If time runs out, the guards win.
 - **Guards:** one for 1–2 foxes, two for 3–4, three for 5. They stand still for the first 5 seconds.
   A caught fox drops all its fruit on the ground, where any fox can pick it up again, and can't be
-  caught again for 3.5 seconds. Guards can't see through hedges or buildings.
+  caught again for 3.85 seconds. The guard stands still for 2.2 seconds after a catch. Guards can't see through hedges or buildings.
 - **Settings:** guards can be switched off. The choice is remembered in the browser.
 - **After a round:** play again with the same foxes, or go back to the menu.
 - **Shaking:** stand next to a fruit tree's trunk and press your shake button. Up to 2 fruit fall.
