@@ -17,7 +17,10 @@
     </div>
     <div id="touch" hidden>
       <div id="stick" role="application" aria-label="Move your fox"><div id="stick-knob"></div></div>
-      <button id="shake" type="button" tabindex="-1">Shake</button>
+      <button id="action" type="button" tabindex="-1" aria-label="No action">
+        <span id="action-shake" class="action" hidden><img src="/assets/action_shake.png" alt="" />Shake</span>
+        <span id="action-pickup" class="action" hidden><img src="/assets/action_pickup.png" alt="" />Pick up</span>
+      </button>
     </div>
     <p id="net-status" role="status" hidden>Waiting for the host…</p>
     <div id="menu" hidden>

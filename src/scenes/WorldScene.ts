@@ -175,11 +175,13 @@ export class WorldScene extends Phaser.Scene {
     if (kind) this.players.addFruit(p, kind);
   }
 
-  /** The on-screen button says what it will do for the fox it controls. */
+  /** The on-screen button shows what it will do for the fox it controls. */
   private labelButton(): void {
     const { players, touch } = this.players;
     const mine = players.find((p) => p.controls === touch);
-    touch.setAction(mine && this.fruitFor(mine) !== null ? 'Pick up' : 'Shake');
+    if (!mine || mine.stunned > 0) touch.setAction(null);
+    else if (this.fruitFor(mine) !== null) touch.setAction('pickup');
+    else touch.setAction(this.fruit.treeInReach(mine.character)?.state.hangingCount ? 'shake' : null);
   }
 
   /** Online guest: move our fox; the host decides everything else. */

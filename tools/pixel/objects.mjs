@@ -1187,6 +1187,75 @@ function stepstones() {
   });
 }
 
+// --- action button icons (40x40, shown on phones) ----------------------------------
+
+const CREAM = '#fff3dc';
+
+/** A fruit tree rocking from side to side, with an apple coming loose. */
+export function shakeIcon() {
+  const img = compose(40, 40, {
+    draw: (layer) => {
+      trunk(layer, 17, 21, 6, 15);
+      lumps(layer, [
+        [13, 18, 6.5, 5, -0.15],
+        [27, 18, 6.5, 5, -0.15],
+        [20, 20, 7.5, 4.5, -0.2],
+        [20, 12.5, 12, 9],
+        [14, 9, 6.5, 5.5, 0.05],
+        [26, 9, 6.5, 5.5, 0.05],
+        [20, 6.5, 7, 5, 0.1],
+      ], LEAF);
+    },
+  });
+  const apple = miniApple();
+  for (const [x, y] of [[11, 7], [21, 4], [18, 13]]) img.blit(apple, x, y);
+  img.blit(apple, 27, 23); // on its way down
+  // Curved motion marks either side.
+  const marks = new Img(40, 40);
+  for (const side of [0, 1]) {
+    for (const [x, y] of [[5, 7], [4, 8], [3, 9], [3, 10], [3, 11], [3, 12], [3, 13], [4, 14], [5, 15]]) marks.set(side ? 39 - x : x, y, CREAM);
+    for (const [x, y] of [[1, 9], [0, 10], [0, 11], [0, 12], [1, 13]]) marks.set(side ? 39 - x : x, y, CREAM);
+  }
+  img.blit(marks, 0, 0);
+  return img;
+}
+
+/** A 7x8 apple with its outline. */
+function miniApple() {
+  return compose(8, 8, {
+    draw: (img) => img.paint(['..sl..', '.bcbb.', 'bchbbd', 'bccbbd', 'bbbbdd', '.bddd.'], fruitTones('apple'), 1, 1),
+  });
+}
+
+/** An apple dropping into a woven basket that already holds fruit. */
+export function pickUpIcon() {
+  const img = new Img(40, 40);
+  const fruit = (kind, x, y) => img.blit(fruitSprite(kind), x, y);
+  fruit('orange', 6, 14);
+  fruit('pear', 22, 13);
+  fruit('apple', 14, 15);
+  const basket = compose(40, 40, {
+    draw: (layer) => {
+      for (let y = 23; y <= 36; y++) {
+        const half = 15 - (y - 23) * 0.32;
+        for (let x = Math.round(20 - half); x < Math.round(20 + half); x++) {
+          const weave = (Math.floor(x / 3) + Math.floor((y - 23) / 3)) % 2;
+          layer.set(x, y, y % 3 === 1 ? HAY[0] : HAY[weave ? 2 : 1]);
+        }
+      }
+      layer.fillRect(3, 21, 34, 3, HAY[2]);
+      layer.hline(3, 36, 21, HAY[3]);
+      layer.hline(3, 36, 23, HAY[0]);
+    },
+  });
+  img.blit(basket, 0, 0);
+  fruit('apple', 14, 1);
+  // Falling marks beside the apple.
+  for (const x of [10, 29]) img.vline(x, 2, 7, CREAM);
+  for (const x of [7, 32]) img.vline(x, 5, 9, CREAM);
+  return img;
+}
+
 // --- registry -------------------------------------------------------------------
 
 export function buildObjectSprites() {

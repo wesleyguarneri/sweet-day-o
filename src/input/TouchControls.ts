@@ -4,18 +4,21 @@ import type { PlayerControls } from './PlayerControls.ts';
 import { readStick } from './stick.ts';
 import { isTouchDevice, onTouchDeviceChange } from './touchDevice.ts';
 
-/** On-screen stick (left) and Shake / Pick up button (right) for phones and tablets. */
+export type TouchAction = 'shake' | 'pickup';
+
+/** On-screen stick (left) and action button (right) for phones and tablets. */
 export class TouchControls implements PlayerControls {
   readonly id = 'touch';
   readonly label = 'Touch';
   private readonly root = byId('touch');
   private readonly stick = byId('stick');
   private readonly knob = byId('stick-knob');
-  private readonly button = byId('shake');
+  private readonly button = byId('action');
   /** The finger on the stick, if any. */
   private finger: number | null = null;
   private move: Vec2 = { x: 0, y: 0 };
   private wanted = false;
+  private action: TouchAction | null = null;
   /** Presses since the last poll, so a tap shorter than a frame still counts. */
   private actionPending = false;
   private anyPending = false;
@@ -58,9 +61,13 @@ export class TouchControls implements PlayerControls {
     this.refresh();
   }
 
-  /** What the action button does right now. */
-  setAction(label: 'Shake' | 'Pick up'): void {
-    if (this.button.textContent !== label) this.button.textContent = label;
+  /** Show what the action button would do right now; empty if nothing. */
+  setAction(action: TouchAction | null): void {
+    if (action === this.action) return;
+    this.action = action;
+    byId('action-shake').hidden = action !== 'shake';
+    byId('action-pickup').hidden = action !== 'pickup';
+    this.button.setAttribute('aria-label', action === 'shake' ? 'Shake' : action === 'pickup' ? 'Pick up' : 'No action');
   }
 
   poll(): void {

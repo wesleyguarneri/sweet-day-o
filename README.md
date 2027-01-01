@@ -25,7 +25,8 @@ npm run dev        # http://localhost:5173
 | Any fox nobody is using | Gamepad stick or d-pad | A (bottom button) |
 
 - **Phones and tablets:** a control stick (bottom left) moves your fox and a button (bottom
-  right) shakes trees. It changes from **Shake** to **Pick up** when your fox is over a fruit. Held sideways, they sit at the left and right edges. They appear only on
+  right) shakes trees. It shows a **Shake** or **Pick up**
+  picture when there is something to do, and is empty otherwise. Held sideways, they sit at the left and right edges. They appear only on
   touch devices, during a round. If several foxes share the phone, you choose which is yours first.
 - **Menus:** use the mouse or touch, or any control set: move to choose, shake to confirm.
 - **Starting:** choose **Start game**, then how many foxes are playing. The keyboard fits four; a

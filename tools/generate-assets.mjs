@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { encodePng } from './pixel/png.mjs';
 import { Img } from './pixel/canvas.mjs';
 import { buildTileset } from './pixel/tiles.mjs';
-import { buildObjectSprites, packAtlas } from './pixel/objects.mjs';
+import { buildObjectSprites, packAtlas, pickUpIcon, shakeIcon } from './pixel/objects.mjs';
 import { buildFoxSheet } from './pixel/fox.mjs';
 import { buildGuardSheet } from './pixel/guard.mjs';
 import { buildUiSprites } from './pixel/ui.mjs';
@@ -64,6 +64,11 @@ PLAYER_COLORS.forEach((color, i) => {
 const guard = buildGuardSheet();
 save('guard.png', guard);
 preview('guard.png', guard, 6);
+
+for (const [name, icon] of [['action_shake.png', shakeIcon()], ['action_pickup.png', pickUpIcon()]]) {
+  save(name, icon);
+  preview(name, icon, 8, '#4b5a42');
+}
 
 const logo = buildLogo();
 save('logo.png', logo);
