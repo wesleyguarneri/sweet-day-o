@@ -1,6 +1,7 @@
 // Keeps an online round in step. The host sends what happened; guests apply
 // it to their own copy of the orchard and report their fox.
 
+import type { Sounds } from '../audio/Sounds.ts';
 import type { Rect } from '../collision/geometry.ts';
 import type { FruitSystem } from '../fruit/FruitSystem.ts';
 import type { Round } from '../game/Round.ts';
@@ -18,6 +19,7 @@ export interface OnlineParts {
   fruit: FruitSystem;
   guards: GuardSquad;
   round: Round;
+  sounds: Sounds;
   bounds: Rect;
 }
 
@@ -102,9 +104,9 @@ export class OnlineGame {
     const m = readGuestMessage(data);
     const b = this.parts.bounds;
     if (!m || m.round !== this.roundId || this.parts.round.over) return;
-    const [x, y, facing, moving] = m.pose;
+    const [x, y, facing, motion] = m.pose;
     if (x < b.x || y < b.y || x > b.x + b.w || y > b.y + b.h) return;
-    this.parts.players.setRemotePose(slot, unpackPose(x, y, facing, moving));
+    this.parts.players.setRemotePose(slot, unpackPose(x, y, facing, motion));
     if (m.shake || m.pick !== undefined) this.presses.push({ slot, x, y, pick: m.pick ?? null });
   }
 
@@ -140,8 +142,8 @@ export class OnlineGame {
     if (m.round !== this.roundId || round.over) return;
     round.elapsed = m.elapsed;
     for (const p of [...players.players]) if (!m.foxes.some((f) => f[0] === p.index)) players.remove(p.index);
-    for (const [slot, x, y, facing, moving, carried, immune] of m.foxes) {
-      players.applyRemote(slot, unpackPose(x, y, facing, moving), carried, immune);
+    for (const [slot, x, y, facing, motion, carried, immune] of m.foxes) {
+      if (players.applyRemote(slot, unpackPose(x, y, facing, motion), carried, immune)) this.parts.sounds.play('caught', { x, y });
     }
     guards.mirror(m.guards);
     if (m.fruit) fruit.mirror(m.fruit, players.players.map((p) => p.character));

@@ -9,6 +9,8 @@ export interface PlayerControls extends MovementSource {
   readonly id: string;
   /** Short human-readable description, e.g. "Arrows + Enter". */
   readonly label: string;
+  /** Which key label to show over the fox for the action button; null = it's on screen already. */
+  readonly actionKey: string | null;
   poll(): void;
   /** True on the frame the action (shake / pick up) button went down. */
   actionPressed(): boolean;

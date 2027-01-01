@@ -1,18 +1,19 @@
 import Phaser from 'phaser';
+import type { Effort } from './CharacterMotor.ts';
 import type { CharacterDef } from './characterDefs.ts';
 import { DIRECTIONS, type Direction } from './movement.ts';
 
-export type CharacterAnimState = 'idle' | 'walk';
+export type CharacterAnimState = 'idle' | 'walk' | Effort;
 
 export function characterAnimKey(def: CharacterDef, state: CharacterAnimState, dir: Direction): string {
   return `${def.id}-${state}-${dir}`;
 }
 
-/** Register idle + walk animations for all four directions (idempotent). */
+/** Register idle + walk animations for all four directions, and shaking a tree for the sides (idempotent). */
 export function registerCharacterAnimations(anims: Phaser.Animations.AnimationManager, def: CharacterDef): void {
   for (const dir of DIRECTIONS) {
-    const rowStart = def.rows[dir] * def.framesPerRow;
-    const make = (state: CharacterAnimState, frames: number[], frameRate: number) => {
+    const make = (state: CharacterAnimState, frames: number[], frameRate: number, row = def.rows[dir]) => {
+      const rowStart = row * def.framesPerRow;
       const key = characterAnimKey(def, state, dir);
       if (anims.exists(key)) return;
       anims.create({
@@ -24,5 +25,7 @@ export function registerCharacterAnimations(anims: Phaser.Animations.AnimationMa
     };
     make('idle', def.idleFrames, def.idleFrameRate);
     make('walk', def.walkFrames, def.walkFrameRate);
+    if (!def.efforts || (dir !== 'left' && dir !== 'right')) continue;
+    for (const state of ['shake', 'heave'] as const) make(state, def.efforts[state].frames, def.efforts[state].frameRate, def.efforts.rows[dir]);
   }
 }

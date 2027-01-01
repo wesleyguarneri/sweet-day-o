@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FruitTreeState } from '../src/fruit/FruitTreeState.ts';
-import { FRUIT_COUNT_ODDS, FRUIT_PER_TREE, FRUIT_TUNING, fruitOfTree, fruitSpots, rollFruitCount } from '../src/fruit/fruitCatalog.ts';
+import { FRUIT_COUNT_ODDS, FRUIT_PER_GREAT_TREE, FRUIT_PER_TREE, FRUIT_TUNING, GREAT_TREE_EXTRA, fruitOfTree, fruitSpots, isGreatTree, rollFruitCount } from '../src/fruit/fruitCatalog.ts';
+import { sideSpot } from '../src/fruit/treeSides.ts';
 import { findLandingSpot } from '../src/fruit/landing.ts';
 import { Rng } from '../src/world/rng.ts';
 import { MAPS, type MapId } from '../src/world/maps.ts';
@@ -17,6 +18,14 @@ test('every tree has room for five fruit, in the canopy and not covering each ot
   assert.equal(spots.length, 5);
   for (const s of spots) assert.ok(s.y < -10 && Math.abs(s.x) <= 14);
   spots.forEach((a, i) => spots.slice(i + 1).forEach((b) => assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 9)));
+});
+
+test('a great tree has room for its ten fruit', () => {
+  const spots = fruitSpots(true);
+  assert.equal(spots.length, FRUIT_PER_GREAT_TREE);
+  assert.equal(Math.max(...FRUIT_COUNT_ODDS.map((o) => o.count)) + GREAT_TREE_EXTRA, FRUIT_PER_GREAT_TREE);
+  for (const s of spots) assert.ok(s.y < -30 && Math.abs(s.x) <= 30);
+  spots.forEach((a, i) => spots.slice(i + 1).forEach((b) => assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 12)));
 });
 
 test('shaking drops two fruit, respects cooldown and maxDrops', () => {
@@ -93,7 +102,7 @@ for (const id of Object.keys(MAPS) as MapId[]) {
   const trees = map.objects.filter((o) => fruitOfTree(o.kind));
 
   test(`${id}: the map has the right number of fruit trees, with every kind among them`, () => {
-    assert.equal(trees.length, id === 'orchard' ? 15 : 13);
+    assert.equal(trees.length, id === 'orchard' ? 15 : 17);
     const kinds = new Set(trees.map((t) => fruitOfTree(t.kind)));
     assert.deepEqual([...kinds].sort(), ['apple', 'cherry', 'orange', 'peach', 'pear']);
   });
@@ -140,18 +149,35 @@ for (const id of Object.keys(MAPS) as MapId[]) {
     }
   });
 
+  test(`${id}: a fox can brace against every fruit tree, and against both sides of a great one`, () => {
+    for (const t of trees) {
+      const c = objectDef(t.kind).colliders[0];
+      const tree = { x: t.x, y: t.y, trunk: { x: t.x + c.x + c.w / 2, y: t.y + c.y + c.h / 2 }, halfWidth: c.w / 2 };
+      const sides = ([-1, 1] as const).filter((side) => {
+        const at = sideSpot(tree, side);
+        return !world.isBlocked({ x: at.x + hb.x, y: at.y + hb.y, w: hb.w, h: hb.h }) && canReach(at.x, at.y, 2);
+      });
+      assert.ok(sides.length >= (isGreatTree(t.kind) ? 2 : 1), `${t.kind} at ${t.x / 16},${t.y / 16}: ${sides.length} sides`);
+      const reach = isGreatTree(t.kind) ? FRUIT_TUNING.greatShakeReach : FRUIT_TUNING.shakeReach;
+      assert.ok(Math.hypot(sideSpot(tree, 1).x - tree.trunk.x, sideSpot(tree, 1).y - tree.trunk.y) < reach - 4);
+    }
+  });
+
   test(`${id}: every landing spot is free, in front of/beside the trunk, and collectible`, () => {
     const r = rnd();
     for (const t of trees) {
       const c = objectDef(t.kind).colliders[0];
       const trunk = { x: t.x + c.x + c.w / 2, y: t.y + c.y + c.h / 2 };
       let found = 0;
+      const great = isGreatTree(t.kind);
       for (let k = 0; k < 12; k++) {
-        const spot = findLandingSpot(world, hb, trunk.x, trunk.y, r);
+        const spot = great
+          ? findLandingSpot(world, hb, trunk.x, trunk.y, r, [], [], 0, 60, FRUIT_TUNING.greatLandingMin, FRUIT_TUNING.greatLandingMax)
+          : findLandingSpot(world, hb, trunk.x, trunk.y, r);
         if (!spot) continue;
         found++;
         assert.ok(!world.isBlocked({ x: spot.x + hb.x, y: spot.y + hb.y, w: hb.w, h: hb.h }), 'landing blocked');
-        assert.ok(spot.y >= trunk.y - FRUIT_TUNING.landingMax * 0.75 * 0.18, `behind trunk: ${spot.y} vs ${trunk.y}`);
+        assert.ok(spot.y >= trunk.y - (great ? FRUIT_TUNING.greatLandingMax : FRUIT_TUNING.landingMax) * 0.75 * 0.18, `behind trunk: ${spot.y} vs ${trunk.y}`);
         assert.ok(canReach(spot.x, spot.y, FRUIT_TUNING.pickupRadius - 1), `${t.kind} at ${t.x},${t.y}: fruit at ${spot.x},${spot.y} uncollectible`);
       }
       assert.ok(found >= 10, `${t.kind} at ${t.x},${t.y}: only ${found}/12 landings found`);

@@ -1,4 +1,5 @@
-// Tiny in-world UI sprites: player tags ("P1".."P5") and HUD digits.
+// Tiny in-world UI sprites: player tags ("P1".."P5"), HUD digits and the
+// key and word labels over the foxes. Also the sound button's icons.
 
 import { Img } from './canvas.mjs';
 import { guardIcon } from './guard.mjs';
@@ -19,6 +20,24 @@ const GLYPHS = {
   '/': ['..#', '..#', '.#.', '#..', '#..'],
   ':': ['...', '.#.', '...', '.#.', '...'],
   P: ['###', '#.#', '###', '#..', '#..'],
+  A: ['.#.', '#.#', '###', '#.#', '#.#'],
+  C: ['###', '#..', '#..', '#..', '###'],
+  D: ['##.', '#.#', '#.#', '#.#', '##.'],
+  E: ['###', '#..', '##.', '#..', '###'],
+  F: ['###', '#..', '##.', '#..', '#..'],
+  H: ['#.#', '#.#', '###', '#.#', '#.#'],
+  I: ['###', '.#.', '.#.', '.#.', '###'],
+  K: ['#.#', '#.#', '##.', '#.#', '#.#'],
+  L: ['#..', '#..', '#..', '#..', '###'],
+  N: ['##.', '#.#', '#.#', '#.#', '#.#'],
+  O: ['###', '#.#', '#.#', '#.#', '###'],
+  R: ['##.', '#.#', '##.', '#.#', '#.#'],
+  S: ['###', '#..', '###', '..#', '###'],
+  T: ['###', '.#.', '.#.', '.#.', '.#.'],
+  U: ['#.#', '#.#', '#.#', '#.#', '###'],
+  X: ['#.#', '#.#', '.#.', '#.#', '#.#'],
+  '!': ['.#.', '.#.', '.#.', '...', '.#.'],
+  ' ': ['...', '...', '...', '...', '...'],
 };
 
 function glyph(img, ch, x, y, color) {
@@ -66,6 +85,45 @@ function alertMark() {
   return img;
 }
 
+/** A line of text on a solid box, 9px high: `text.length * 4 + 3` wide. */
+function label(text, ink, paper, edge) {
+  const img = new Img(text.length * 4 + 3, edge ? 10 : 9);
+  img.fillRect(1, 1, img.w - 2, 7, paper);
+  img.fillRect(0, 0, img.w, 1, OUTLINE);
+  img.fillRect(0, 8, img.w, 1, edge ?? OUTLINE);
+  img.vline(0, 0, 8, OUTLINE);
+  img.vline(img.w - 1, 0, 8, OUTLINE);
+  if (edge) img.hline(0, img.w - 1, 9, OUTLINE);
+  [...text].forEach((ch, i) => glyph(img, ch, 2 + i * 4, 2, ink));
+  return img;
+}
+
+/** Names of the action keys and the words shown over foxes. Used by src/ui/FoxHints.ts. */
+const KEYS = { space: 'SPACE', enter: 'ENTER', o: 'O', 0: '0', a: 'A' };
+const WORDS = { shake: 'SHAKE', pickup: 'PICK UP', help: 'HELP!', needs2: 'NEEDS 2 FOXES', otherside: 'OTHER SIDE' };
+
+/** A 16x16 loudspeaker, with sound waves or crossed out. */
+export function soundIcon(on) {
+  const img = new Img(16, 16);
+  const c = '#fff3dc';
+  img.fillRect(1, 6, 3, 4, c);
+  for (let k = 0; k < 4; k++) img.fillRect(4 + k, 5 - k, 1, 6 + k * 2, c);
+  if (on) {
+    img.vline(10, 6, 9, c);
+    img.vline(12, 4, 11, c);
+    img.set(11, 3, c);
+    img.set(11, 12, c);
+    img.set(9, 5, c);
+    img.set(9, 10, c);
+  } else {
+    for (let k = 0; k < 5; k++) for (const d of [0, 1]) {
+      img.set(Math.min(14, 10 + k + d), 5 + k, '#ff6a5e');
+      img.set(Math.min(14, 10 + k + d), 9 - k, '#ff6a5e');
+    }
+  }
+  return img;
+}
+
 export function buildUiSprites() {
   const s = {};
   for (let n = 0; n <= 9; n++) s[`digit_${n}`] = digit(n);
@@ -74,5 +132,7 @@ export function buildUiSprites() {
   s.guard_icon = guardIcon();
   s.alert = alertMark();
   PLAYER_COLORS.forEach((_, i) => (s[`tag_${i + 1}`] = tag(i)));
+  for (const [id, text] of Object.entries(KEYS)) s[`key_${id}`] = label(text, OUTLINE, '#fff3dc', '#c49a7a');
+  for (const [id, text] of Object.entries(WORDS)) s[`word_${id}`] = label(text, id === 'shake' || id === 'pickup' ? '#ffffff' : '#ffe14a', OUTLINE);
   return s;
 }

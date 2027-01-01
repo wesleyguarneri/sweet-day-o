@@ -2,6 +2,7 @@
 // camera and menus, and steps the game between menu, round and result. Game logic lives in the modules it wires together.
 
 import Phaser from 'phaser';
+import { Sounds } from '../audio/Sounds.ts';
 import { CameraController } from '../camera/CameraController.ts';
 import { ScenicPath } from '../camera/scenicPath.ts';
 import { PIP, WOLF_GUARD } from '../characters/characterDefs.ts';
@@ -10,7 +11,8 @@ import type { Vec2 } from '../collision/geometry.ts';
 import { MAX_FRAME_DT } from '../config/gameConfig.ts';
 import { FRUIT_TUNING } from '../fruit/fruitCatalog.ts';
 import { FruitSystem } from '../fruit/FruitSystem.ts';
-import { Round, guardCount, teamGoal } from '../game/Round.ts';
+import { TreeWork } from '../fruit/TreeWork.ts';
+import { GUARD_COUNT, Round, teamGoal } from '../game/Round.ts';
 import { loadSettings, saveSettings } from '../game/settings.ts';
 import { GuardSquad } from '../guards/GuardSquad.ts';
 import { NavGrid } from '../guards/NavGrid.ts';
@@ -20,7 +22,9 @@ import { OnlineRoom, type RoomEnd } from '../online/OnlineRoom.ts';
 import { type LocalPlayer, PlayerManager } from '../players/PlayerManager.ts';
 import { HUD_REGISTRY_KEY, type HudState } from '../ui/HudScene.ts';
 import { byId } from '../ui/dom.ts';
+import { type FoxHint, FoxHints } from '../ui/FoxHints.ts';
 import { Menus } from '../ui/Menus.ts';
+import { setUpSoundButton } from '../ui/SoundButton.ts';
 import { AmbientLife } from '../world/AmbientLife.ts';
 import { DebugOverlay } from '../world/DebugOverlay.ts';
 import { type MapData, mapPixelBounds } from '../world/MapData.ts';
@@ -55,7 +59,13 @@ export class WorldScene extends Phaser.Scene {
   private readonly round = new Round();
   private readonly settings = loadSettings();
   private menus!: Menus;
+  private readonly sounds = new Sounds(this.settings.muted);
+  private trees!: TreeWork;
+  private hints!: FoxHints;
+  /** Were the guards still waiting last frame? */
+  private guardsHeld = false;
   private guards!: GuardSquad;
+  private nav!: NavGrid;
   private inMenu = true;
   /** Set while in an online room. */
   private online: OnlineGame | null = null;
@@ -76,9 +86,11 @@ export class WorldScene extends Phaser.Scene {
     const renderer = new MapRenderer(this, this.map);
     renderer.build();
     this.collision = buildCollisionWorld(this.map);
-    this.fruit = new FruitSystem(this, this.map, this.collision, renderer.objectImages, PIP.motor.hitbox);
+    this.fruit = new FruitSystem(this, this.map, this.collision, renderer.objectImages, PIP.motor.hitbox, this.sounds);
 
     this.players = new PlayerManager(this, this.collision, this.map.spawnPoints);
+    this.trees = new TreeWork(this.collision, PIP.motor.hitbox, this.fruit, this.players);
+    this.hints = new FoxHints(this);
 
     this.cameraController = new CameraController(this.cameras.main, mapPixelBounds(this.map));
     this.cameraController.fitToViewport(this.scale.width, this.scale.height);
@@ -87,16 +99,21 @@ export class WorldScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, this.onResize, this));
 
     this.ambient = new AmbientLife(this, this.map);
+    const { fruit } = this;
+    this.nav = new NavGrid(this.collision, WOLF_GUARD.motor.hitbox);
     this.guards = new GuardSquad(
       this,
       this.collision,
       {
-        nav: new NavGrid(this.collision, WOLF_GUARD.motor.hitbox),
+        nav: this.nav,
         sight: buildSightWorld(this.map),
-        patrolPoints: this.fruit.trees.map((t) => t.trunk),
+        get patrolPoints() {
+          return fruit.trees.filter((t) => t.present).map((t) => t.trunk);
+        },
         random: Math.random,
       },
       this.map.guardPosts,
+      this.sounds,
     );
 
     const T = this.map.tileSize;
@@ -114,6 +131,10 @@ export class WorldScene extends Phaser.Scene {
       typing: (active) => this.setTyping(active),
     });
     this.menus.show('title');
+    byId('menu').addEventListener('click', (e) => {
+      if ((e.target as HTMLElement).closest('button')) this.sounds.play('click');
+    });
+    setUpSoundButton(this.settings, this.sounds);
 
     const params = new URLSearchParams(window.location.search);
     if (params.has('debug')) this.debug = new DebugOverlay(this, this.collision);
@@ -129,6 +150,8 @@ export class WorldScene extends Phaser.Scene {
     else if (this.round.over) this.updateResult(dt);
     else if (this.online && !this.online.room.isHost) this.updateGuestRound(dt);
     else this.updateRound(dt);
+    const view = this.cameras.main.worldView;
+    this.sounds.listen({ x: view.x, y: view.y, w: view.width, h: view.height });
     this.ambient.update(dt);
     this.debug?.drawHitboxes(
       [...this.players.players, ...this.guards.guards].map((c) => c.character.motor.hitboxAt()),
@@ -137,22 +160,32 @@ export class WorldScene extends Phaser.Scene {
 
   private updateRound(dt: number): void {
     const foxes = this.players.players;
-    for (const p of this.players.update(dt)) this.act(p, this.fruitFor(p), p.character);
+    for (const p of this.players.update(dt)) {
+      const fruit = this.fruitFor(p);
+      if (fruit === null) this.trees.press(p, true);
+      else this.take(p, fruit, p.character);
+    }
     for (const press of this.online?.takePresses() ?? []) {
       const p = foxes.find((f) => f.index === press.slot);
-      if (p && p.stunned === 0) this.act(p, press.pick, press, GUEST_REACH);
+      if (!p || p.stunned > 0) continue;
+      if (press.pick === null) this.trees.remoteShake(press);
+      else this.take(p, press.pick, press, GUEST_REACH);
     }
+    this.trees.update(dt, true);
 
+    this.watchGuards();
     if (this.round.guardHoldLeft === 0) {
       const seen = foxes.map((p) => ({ id: p.index, x: p.character.x, y: p.character.y, immune: p.immune > 0 }));
       for (const id of this.guards.update(dt, seen)) {
         const fox = foxes.find((p) => p.index === id);
-        if (fox) this.fruit.spill({ x: fox.character.x, y: fox.character.y }, this.players.catchFox(fox));
+        if (!fox) continue;
+        this.sounds.play('caught', fox.character);
+        this.fruit.spill({ x: fox.character.x, y: fox.character.y }, this.players.catchFox(fox));
       }
     }
 
     this.fruit.update(dt);
-    this.labelButton();
+    this.showActions();
 
     const outcome = this.round.update(dt, this.players.teamFruit, foxes.length);
     this.online?.hostUpdate(dt);
@@ -162,26 +195,45 @@ export class WorldScene extends Phaser.Scene {
 
   /** The fruit this fox would pick up if its button were pressed now. */
   private fruitFor(p: LocalPlayer): number | null {
-    return p.noPickup > 0 ? null : this.fruit.fruitUnder(p.character);
+    return p.noPickup > 0 || p.effort?.kind === 'heave' ? null : this.fruit.fruitUnder(p.character);
   }
 
-  /** One press of a fox's button: pick up one fruit, or shake the tree if it isn't over any. */
-  private act(p: LocalPlayer, fruit: number | null, at: Vec2, reach?: number): void {
-    if (fruit === null) {
-      this.fruit.shake({ x: p.character.x, y: p.character.y }, this.players.players.map((q) => ({ x: q.character.x, y: q.character.y })));
-      return;
-    }
+  /** One press of a fox's button over a fruit picks up just that one. */
+  private take(p: LocalPlayer, fruit: number, at: Vec2, reach?: number): void {
     const kind = p.noPickup > 0 ? null : this.fruit.pickUp(fruit, { x: at.x, y: at.y }, reach);
     if (kind) this.players.addFruit(p, kind);
   }
 
-  /** The on-screen button shows what it will do for the fox it controls. */
-  private labelButton(): void {
+  /**
+   * Show what each fox's button does right now: on the button itself on a
+   * phone, otherwise as a label over the fox. Struggling foxes call for help.
+   */
+  private showActions(): void {
     const { players, touch } = this.players;
-    const mine = players.find((p) => p.controls === touch);
-    if (!mine || mine.stunned > 0) touch.setAction(null);
-    else if (this.fruitFor(mine) !== null) touch.setAction('pickup');
-    else touch.setAction(this.fruit.treeInReach(mine.character)?.state.hangingCount ? 'shake' : null);
+    const hints: FoxHint[] = [];
+    let onButton: 'shake' | 'pickup' | null = null;
+    for (const p of players) {
+      const { motor, labelY } = p.character;
+      const hint = (word: FoxHint['word'], key: string | null = null) => hints.push({ index: p.index, x: motor.x, y: labelY, word, key });
+      if (motor.effort === 'heave') {
+        hint(players.length > 1 ? 'help' : 'needs2');
+        continue;
+      }
+      if (p.remote || p.stunned > 0 || !p.controls) continue;
+      const action = this.fruitFor(p) !== null ? 'pickup' : this.trees.actionFor(p);
+      if (action === 'otherside') hint('otherside');
+      else if (action && p.controls === touch) onButton = action;
+      else if (action) hint(action, p.controls.actionKey);
+    }
+    touch.setAction(onButton);
+    this.hints.show(hints);
+  }
+
+  /** Blow the whistle when the guards set off. */
+  private watchGuards(): void {
+    const held = this.guards.guards.length > 0 && this.round.guardHoldLeft > 0;
+    if (this.guardsHeld && !held) this.sounds.play('guards');
+    this.guardsHeld = held;
   }
 
   /** Online guest: move our fox; the host decides everything else. */
@@ -190,8 +242,11 @@ export class WorldScene extends Phaser.Scene {
     const [me] = this.players.update(dt);
     const fruit = me ? this.fruitFor(me) : null;
     if (fruit !== null) this.fruit.markAsked(fruit);
+    else if (me) this.trees.press(me, false);
     online.guestUpdate(dt, me ? (fruit ?? 'shake') : null);
-    this.labelButton();
+    this.trees.update(dt, false);
+    this.showActions();
+    this.watchGuards();
     this.guards.follow(dt);
     this.cameraController.update(dt);
     byId('net-status').hidden = !online.stale;
@@ -203,6 +258,8 @@ export class WorldScene extends Phaser.Scene {
     players.halt();
     players.touch.setVisible(false);
     guards.halt();
+    this.hints.show([]);
+    this.sounds.play(round.outcome === 'foxes' ? 'win' : 'lose');
     byId('net-status').hidden = true;
     this.menus.showResult({
       outcome: round.outcome,
@@ -238,7 +295,7 @@ export class WorldScene extends Phaser.Scene {
   private startGame(foxes: number, mine: number): void {
     if (!this.inMenu || this.online) return;
     this.players.startGame(foxes, mine);
-    this.beginRound(this.settings.guards ? guardCount(foxes) : 0);
+    this.beginRound(this.settings.guards ? GUARD_COUNT : 0);
   }
 
   /** Another round with the same foxes (online: everyone in the room now). */
@@ -257,11 +314,20 @@ export class WorldScene extends Phaser.Scene {
     this.menus.hide();
     this.players.touch.setVisible(true);
     this.round.restart();
+    this.guardsHeld = false;
+    this.sounds.play('start');
+    this.showGreatTrees(this.players.players.length > 1);
     this.fruit.reset(this.online !== null && !this.online.room.isHost);
     this.guards.deploy(guards);
     this.cameraController.setTargets(this.players.players.filter((p) => !p.remote).map((p) => p.character));
     this.cameraController.snap();
     this.registry.set(HUD_REGISTRY_KEY, { players: this.players, round: this.round, guards } satisfies HudState);
+  }
+
+  /** Great trees take two foxes, so they only appear when there are at least two. */
+  private showGreatTrees(present: boolean): void {
+    this.fruit.setGreatTrees(present);
+    this.nav.refresh();
   }
 
   private toTitle(): void {
@@ -278,12 +344,14 @@ export class WorldScene extends Phaser.Scene {
   private clearGame(): void {
     this.inMenu = true;
     this.players.touch.setVisible(false);
+    this.hints.show([]);
     byId('net-status').hidden = true;
     this.registry.set(HUD_REGISTRY_KEY, null);
     this.cameraController.setTargets([]);
     this.players.clear();
     this.guards.deploy(0);
     this.round.restart();
+    this.showGreatTrees(true);
     this.fruit.reset();
   }
 
@@ -304,7 +372,7 @@ export class WorldScene extends Phaser.Scene {
     });
     this.online = new OnlineGame(
       room,
-      { players: this.players, fruit: this.fruit, guards: this.guards, round: this.round, bounds: mapPixelBounds(this.map) },
+      { players: this.players, fruit: this.fruit, guards: this.guards, round: this.round, sounds: this.sounds, bounds: mapPixelBounds(this.map) },
       (slots, guards) => {
         this.players.startOnline(slots, room.me);
         this.beginRound(guards);
@@ -339,7 +407,7 @@ export class WorldScene extends Phaser.Scene {
     const online = this.online;
     if (!online) return;
     const slots = online.room.members;
-    const guards = this.settings.guards ? guardCount(slots.length) : 0;
+    const guards = this.settings.guards ? GUARD_COUNT : 0;
     online.hostBegin(slots, guards);
     this.players.startOnline(slots, online.room.me);
     this.beginRound(guards);
@@ -382,6 +450,7 @@ export class WorldScene extends Phaser.Scene {
           controls: p.controls?.id ?? null,
           fruit: p.basket.length,
           immune: p.immune,
+          speedScale: p.character.motor.speedScale,
           remote: p.remote !== null,
           anim: p.character.sprite.anims.currentAnim?.key ?? null,
           texture: p.character.sprite.texture.key,
@@ -428,7 +497,7 @@ export class WorldScene extends Phaser.Scene {
         return {
           hanging: scene.fruit.hangingTotal,
           ground: scene.fruit.ground.map((g) => ({ kind: g.kind, x: g.x, y: g.y, collectible: g.collectible })),
-          trees: scene.fruit.trees.map((t) => ({ kind: t.kind, x: t.x, y: t.y, trunk: t.trunk, hanging: t.state.hangingCount })),
+          trees: scene.fruit.trees.map((t) => ({ kind: t.kind, x: t.x, y: t.y, trunk: t.trunk, great: t.great, present: t.present, visible: t.sprite?.visible, hanging: t.state.hangingCount })),
         };
       },
       map: { width: this.map.widthTiles * this.map.tileSize, height: this.map.heightTiles * this.map.tileSize, objects: this.map.objects.length },
@@ -445,8 +514,8 @@ export class WorldScene extends Phaser.Scene {
       },
       shake(index = 0) {
         const p = player(index);
-        const all = scene.players.players.map((q) => ({ x: q.character.x, y: q.character.y }));
-        return p ? scene.fruit.shake({ x: p.character.x, y: p.character.y }, all) : -1;
+        const tree = p && scene.fruit.treeInReach(p.character);
+        return tree ? scene.fruit.shake(tree, scene.players.players.map((q) => ({ x: q.character.x, y: q.character.y }))) : -1;
       },
       find(kind: string) {
         return scene.map.objects.filter((o) => o.kind === kind).map((o) => ({ x: o.x, y: o.y }));

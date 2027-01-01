@@ -21,10 +21,8 @@ export function teamGoal(playerCount: number): number {
   return FRUIT_GOAL_PER_PLAYER * Math.max(1, playerCount);
 }
 
-/** One guard for every two foxes, rounded up: 1–2 → 1, 3–4 → 2, 5 → 3. */
-export function guardCount(playerCount: number): number {
-  return Math.ceil(Math.max(1, playerCount) / 2);
-}
+/** Guards in a round, however many foxes there are (unless switched off in Settings). */
+export const GUARD_COUNT = 2;
 
 export class Round {
   /** Seconds played; stops when the round ends. */

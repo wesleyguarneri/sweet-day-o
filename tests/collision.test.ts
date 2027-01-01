@@ -52,3 +52,14 @@ test('corner nudge slides around the edge of an obstacle', () => {
   }
   assert.ok(box.x > 60, `got stuck at x=${box.x}`);
 });
+
+test('solids with a tag can be taken away and put back', () => {
+  const w = new CollisionWorld({ x: 0, y: 0, w: 100, h: 100 });
+  w.addStatic({ x: 40, y: 40, w: 10, h: 10 }, 'greattree');
+  w.addStatic({ x: 60, y: 40, w: 10, h: 10 }, 'tree');
+  const at = (x: number) => w.isBlocked({ x, y: 42, w: 4, h: 4 });
+  w.setPresent('greattree', false);
+  assert.deepEqual([at(42), at(62)], [false, true]);
+  w.setPresent('greattree', true);
+  assert.deepEqual([at(42), at(62)], [true, true]);
+});

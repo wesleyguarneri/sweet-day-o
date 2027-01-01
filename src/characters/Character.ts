@@ -4,13 +4,16 @@
 
 import Phaser from 'phaser';
 import type { CollisionWorld } from '../collision/CollisionWorld.ts';
-import type { Rect } from '../collision/geometry.ts';
+import type { Rect, Vec2 } from '../collision/geometry.ts';
 import { DEPTH } from '../config/gameConfig.ts';
 import type { MovementSource } from '../input/MovementSource.ts';
 import { characterAnimKey } from './CharacterAnimations.ts';
-import { CharacterMotor } from './CharacterMotor.ts';
+import { CharacterMotor, type Effort } from './CharacterMotor.ts';
 import type { CharacterDef } from './characterDefs.ts';
 import type { Direction } from './movement.ts';
+
+/** How long a fox takes to hop to the side of a trunk (s). */
+const HOP_SECONDS = 0.1;
 
 export class Character {
   readonly def: CharacterDef;
@@ -19,6 +22,9 @@ export class Character {
   private source: MovementSource | null = null;
   private animKey = '';
   private tag: Phaser.GameObjects.Image | null = null;
+  /** While hopping to a trunk: where the sprite still is, relative to the motor. */
+  private hop: Vec2 = { x: 0, y: 0 };
+  private hopLeft = 0;
 
   constructor(scene: Phaser.Scene, def: CharacterDef, world: CollisionWorld, x: number, y: number) {
     this.def = def;
@@ -35,6 +41,11 @@ export class Character {
 
   get y(): number {
     return this.motor.y;
+  }
+
+  /** Just above the head, or above the tag if it has one. */
+  get labelY(): number {
+    return this.motor.y - this.def.anchor.y - (this.tag?.visible ? 14 : 2);
   }
 
   setMovementSource(source: MovementSource | null): void {
@@ -61,19 +72,48 @@ export class Character {
     return this.tag && this.tag.visible ? String(this.tag.frame.name) : null;
   }
 
+  /** Which way the player is pushing. */
+  intent(): Vec2 {
+    return this.source?.getMovement() ?? { x: 0, y: 0 };
+  }
+
+  /** Brace against a trunk: hop to `at` (if given) and start the effort. */
+  brace(effort: Effort, facing: Direction, at: Vec2 | null): void {
+    const m = this.motor;
+    if (at) {
+      this.hop = { x: m.x - at.x, y: m.y - at.y };
+      this.hopLeft = HOP_SECONDS;
+      m.x = at.x;
+      m.y = at.y;
+    }
+    m.vx = m.vy = 0;
+    m.moving = false;
+    m.facing = facing;
+    m.effort = effort;
+    this.syncSprite();
+  }
+
+  /** Keep a braced character's sprite up to date; it doesn't walk. */
+  strain(dt: number): void {
+    this.hopLeft = Math.max(0, this.hopLeft - dt);
+    this.syncSprite();
+  }
+
   /** Advance one frame. `leash` limits where the character may walk (see groupLeash). */
   update(dt: number, leash: Rect | null = null): void {
-    const intent = this.source?.getMovement() ?? { x: 0, y: 0 };
+    const intent = this.intent();
+    this.hopLeft = 0;
     this.motor.step(intent.x, intent.y, dt, leash);
     this.syncSprite();
   }
 
   /** Show exactly this pose (characters controlled from another computer). */
-  pose(x: number, y: number, facing: Direction, moving: boolean): void {
+  pose(x: number, y: number, facing: Direction, moving: boolean, effort: Effort | null): void {
     this.motor.x = x;
     this.motor.y = y;
     this.motor.facing = facing;
     this.motor.moving = moving;
+    this.motor.effort = effort;
     this.syncSprite();
   }
 
@@ -84,6 +124,7 @@ export class Character {
 
   /** Stop on the spot and stand idle. */
   halt(): void {
+    this.motor.moving = false;
     this.teleport(this.motor.x, this.motor.y);
   }
 
@@ -93,19 +134,26 @@ export class Character {
     this.motor.y = y;
     this.motor.vx = 0;
     this.motor.vy = 0;
+    this.motor.effort = null;
+    this.hopLeft = 0;
     this.syncSprite();
   }
 
   private syncSprite(): void {
     const m = this.motor;
-    this.sprite.setPosition(m.x, m.y);
+    const t = this.hopLeft / HOP_SECONDS;
+    this.sprite.setPosition(m.x + this.hop.x * t, m.y + this.hop.y * t);
     this.sprite.setDepth(DEPTH.objects + m.y);
     // Tag floats 2px above the head; whole pixels keep it crisp.
     this.tag?.setPosition(Math.round(m.x), Math.round(m.y) - this.def.anchor.y - 2);
-    const key = characterAnimKey(this.def, m.moving ? 'walk' : 'idle', m.facing);
+    const sideways = m.facing === 'left' || m.facing === 'right';
+    const state = m.effort && this.def.efforts && sideways ? m.effort : m.moving ? 'walk' : 'idle';
+    const key = characterAnimKey(this.def, state, m.facing);
+    // Legs keep pace with the speed the load allows.
+    this.sprite.anims.timeScale = state === 'walk' ? m.speedScale : 1;
     if (key !== this.animKey) {
       // When turning mid-stride keep the stride phase so the gait stays smooth.
-      const turning = m.moving && this.animKey.includes('-walk-');
+      const turning = state === 'walk' && this.animKey.includes('-walk-');
       const startFrame = turning ? (this.sprite.anims.currentFrame?.index ?? 1) - 1 : 0;
       this.sprite.anims.play({ key, startFrame });
       this.animKey = key;

@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GUARD_HOLD_SECONDS, RESTART_DELAY, ROUND_SECONDS, Round, guardCount, teamGoal } from '../src/game/Round.ts';
+import { GUARD_HOLD_SECONDS, GUARD_COUNT, RESTART_DELAY, ROUND_SECONDS, Round, teamGoal } from '../src/game/Round.ts';
 
 test('the goal is 30 fruit per fox', () => {
   assert.deepEqual([1, 2, 3, 4, 5].map(teamGoal), [30, 60, 90, 120, 150]);
 });
 
-test('one guard for 1-2 foxes, two for 3-4, three for 5', () => {
-  assert.deepEqual([1, 2, 3, 4, 5].map(guardCount), [1, 1, 2, 2, 3]);
+test('there are two guards, however many foxes play', () => {
+  assert.equal(GUARD_COUNT, 2);
 });
 
 test('the foxes win exactly once, when the team total reaches the goal', () => {

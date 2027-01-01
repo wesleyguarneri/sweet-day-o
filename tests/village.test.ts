@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PIP } from '../src/characters/characterDefs.ts';
-import { fruitOfTree } from '../src/fruit/fruitCatalog.ts';
+import { fruitOfTree, isGreatTree } from '../src/fruit/fruitCatalog.ts';
 import { NavGrid } from '../src/guards/NavGrid.ts';
 import { worldColliders } from '../src/world/objectCatalog.ts';
 import { buildVillageMap } from '../src/world/VillageLayout.ts';
@@ -15,7 +15,8 @@ const blocked = (x: number, y: number) => world.isBlocked({ x: x + hb.x, y: y + 
 const count = (test: (kind: string) => boolean) => map.objects.filter((o) => test(o.kind)).length;
 
 test('everything on the sketch is there', () => {
-  assert.equal(map.objects.filter((o) => fruitOfTree(o.kind)).length, 13);
+  assert.equal(map.objects.filter((o) => fruitOfTree(o.kind) && !isGreatTree(o.kind)).length, 13);
+  assert.equal(map.objects.filter((o) => isGreatTree(o.kind)).length, 4);
   assert.equal(count((k) => k.startsWith('cottage')), 24);
   assert.ok(count((k) => k.startsWith('hedge_')) > 150);
   assert.ok(count((k) => k.startsWith('tree_')) > 250, 'woods');
@@ -41,7 +42,8 @@ test('the map is the same every time', () => {
 });
 
 test('spawns are free and nothing solid stands on a path or in water', () => {
-  for (const s of map.spawnPoints) assert.ok(!blocked(s.x, s.y));
+  for (const s of [...map.spawnPoints, ...map.guardPosts]) assert.ok(!blocked(s.x, s.y));
+  for (const g of map.guardPosts) assert.ok(Math.hypot(g.x - map.spawnPoints[0].x, g.y - map.spawnPoints[0].y) < 150, 'guards start with the foxes');
   for (const o of map.objects) {
     for (const c of worldColliders(o.kind, o.x, o.y, o.flipX)) {
       const x = c.x + c.w / 2;

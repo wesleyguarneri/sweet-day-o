@@ -18,6 +18,9 @@ export interface MotorConfig {
   hitbox: Rect;
 }
 
+/** What a fox does at a tree trunk: shaking it, or struggling with a great tree. */
+export type Effort = 'shake' | 'heave';
+
 export interface MotorState {
   x: number;
   y: number;
@@ -25,6 +28,7 @@ export interface MotorState {
   vy: number;
   facing: Direction;
   moving: boolean;
+  effort: Effort | null;
 }
 
 /** Below this speed (px/s) a character counts as standing still. */
@@ -37,6 +41,9 @@ export class CharacterMotor {
   vy = 0;
   facing: Direction = 'down';
   moving = false;
+  effort: Effort | null = null;
+  /** Multiplies the top speed (see game/carrySpeed.ts). */
+  speedScale = 1;
   readonly config: MotorConfig;
   private readonly world: CollisionWorld;
 
@@ -60,7 +67,8 @@ export class CharacterMotor {
   step(intentX: number, intentY: number, dt: number, leash: Rect | null = null): void {
     const intent = normalizeIntent(intentX, intentY);
     const hasInput = intent.x !== 0 || intent.y !== 0;
-    const target: Vec2 = { x: intent.x * this.config.speed, y: intent.y * this.config.speed };
+    const speed = this.config.speed * this.speedScale;
+    const target: Vec2 = { x: intent.x * speed, y: intent.y * speed };
     const rate = hasInput ? this.config.acceleration : this.config.deceleration;
     const v = approach({ x: this.vx, y: this.vy }, target, rate, dt);
 
@@ -96,6 +104,6 @@ export class CharacterMotor {
   }
 
   snapshot(): MotorState {
-    return { x: this.x, y: this.y, vx: this.vx, vy: this.vy, facing: this.facing, moving: this.moving };
+    return { x: this.x, y: this.y, vx: this.vx, vy: this.vy, facing: this.facing, moving: this.moving, effort: this.effort };
   }
 }

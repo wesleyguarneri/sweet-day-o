@@ -10,6 +10,7 @@ export type TouchAction = 'shake' | 'pickup';
 export class TouchControls implements PlayerControls {
   readonly id = 'touch';
   readonly label = 'Touch';
+  readonly actionKey = null;
   private readonly root = byId('touch');
   private readonly stick = byId('stick');
   private readonly knob = byId('stick-knob');

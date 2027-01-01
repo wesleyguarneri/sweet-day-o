@@ -25,13 +25,15 @@ export function findLandingSpot(
   avoid: readonly Vec2[] = [],
   avoidRadius = 0,
   attempts = 24,
+  min: number = FRUIT_TUNING.landingMin,
+  max: number = FRUIT_TUNING.landingMax,
 ): Vec2 | null {
   let fallback: Vec2 | null = null;
   for (let i = 0; i < attempts; i++) {
     // Angles from 10° above the horizontal on the right, round the front, to
     // 10° above the horizontal on the left (y grows downward).
     const angle = -0.17 + random() * (Math.PI + 0.34);
-    const dist = FRUIT_TUNING.landingMin + random() * (FRUIT_TUNING.landingMax - FRUIT_TUNING.landingMin);
+    const dist = min + random() * (max - min);
     const px = Math.round(x + Math.cos(angle) * dist);
     const py = Math.round(y + Math.sin(angle) * dist * 0.75);
     const box = { x: px + standBox.x, y: py + standBox.y, w: standBox.w, h: standBox.h };

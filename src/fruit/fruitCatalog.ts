@@ -13,7 +13,17 @@ export const FRUIT_TREES: Partial<Record<ObjectKind, FruitKind>> = {
   tree_pear: 'pear',
   tree_cherry: 'cherry',
   tree_peach: 'peach',
+  great_apple: 'apple',
+  great_orange: 'orange',
+  great_pear: 'pear',
+  great_cherry: 'cherry',
+  great_peach: 'peach',
 };
+
+/** Great trees bear far more, but only give way to two foxes, one on each side. */
+export function isGreatTree(kind: ObjectKind): boolean {
+  return kind.startsWith('great_');
+}
 
 export function fruitOfTree(kind: ObjectKind): FruitKind | null {
   return FRUIT_TREES[kind] ?? null;
@@ -31,12 +41,18 @@ export const FRUIT_SPRITE = { w: 12, h: 12, spotX: 6, spotY: 6, groundY: 11 } as
 const SPOTS: readonly [number, number][] = [[13, 12], [34, 11], [24, 20], [11, 27], [36, 27]];
 const TREE_ANCHOR = { x: 24, y: 52 };
 
+// The same for great trees (80x88): ten spots.
+const GREAT_SPOTS: readonly [number, number][] = [[22, 15], [40, 11], [58, 15], [12, 29], [31, 25], [49, 25], [68, 29], [21, 43], [40, 39], [59, 43]];
+const GREAT_ANCHOR = { x: 40, y: 83 };
+
 /** Places on a tree where fruit can hang: the most it can hold. */
 export const FRUIT_PER_TREE = SPOTS.length;
+export const FRUIT_PER_GREAT_TREE = GREAT_SPOTS.length;
 
 /** Hanging-fruit positions relative to the tree's ground anchor. */
-export function fruitSpots(): Vec2[] {
-  return SPOTS.map(([x, y]) => ({ x: x - TREE_ANCHOR.x, y: y - TREE_ANCHOR.y }));
+export function fruitSpots(great = false): Vec2[] {
+  const anchor = great ? GREAT_ANCHOR : TREE_ANCHOR;
+  return (great ? GREAT_SPOTS : SPOTS).map(([x, y]) => ({ x: x - anchor.x, y: y - anchor.y }));
 }
 
 /** How many fruit a tree bears in a round, and how likely that is (adds up to 1). */
@@ -45,6 +61,9 @@ export const FRUIT_COUNT_ODDS: readonly { count: number; chance: number }[] = [
   { count: 4, chance: 0.3 }, // uncommon
   { count: 5, chance: 0.1 }, // rare
 ];
+
+/** Extra fruit on a great tree: 8 to 10 altogether, with the same odds. */
+export const GREAT_TREE_EXTRA = 5;
 
 /** Pick a fruit count from a random number in [0, 1). */
 export function rollFruitCount(roll: number): number {
@@ -63,6 +82,8 @@ export const FRUIT_TUNING = {
   shakeCooldown: 0.6,
   /** Max distance (px) from a player's feet to a trunk centre to shake it. */
   shakeReach: 26,
+  /** The same for great trees, whose trunks are thicker. */
+  greatShakeReach: 32,
   /** Seconds for an empty spot to grow a new fruit. */
   regrowSeconds: 30,
   /** A fox can pick up ground fruit within this distance (px) of its feet. */
@@ -72,6 +93,8 @@ export const FRUIT_TUNING = {
   /** Ground fruit lands this far (px) from the trunk. */
   landingMin: 14,
   landingMax: 32,
+  greatLandingMin: 20,
+  greatLandingMax: 54,
   /** Seconds a falling fruit takes to reach the ground. */
   fallTime: 0.42,
   /** Safety cap on fruit lying on the ground at once. */

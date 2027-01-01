@@ -3,6 +3,7 @@
 
 import type Phaser from 'phaser';
 import { ASSET_KEYS } from '../assets/assetManifest.ts';
+import type { Sounds } from '../audio/Sounds.ts';
 import { Character } from '../characters/Character.ts';
 import { WOLF_GUARD } from '../characters/characterDefs.ts';
 import type { CollisionWorld } from '../collision/CollisionWorld.ts';
@@ -29,12 +30,14 @@ export class GuardSquad {
   private readonly collision: CollisionWorld;
   private readonly world: GuardWorld;
   private readonly posts: readonly Vec2[];
+  private readonly sounds: Sounds;
 
-  constructor(scene: Phaser.Scene, collision: CollisionWorld, world: GuardWorld, posts: readonly Vec2[]) {
+  constructor(scene: Phaser.Scene, collision: CollisionWorld, world: GuardWorld, posts: readonly Vec2[], sounds: Sounds) {
     this.scene = scene;
     this.collision = collision;
     this.world = world;
     this.posts = posts;
+    this.sounds = sounds;
   }
 
   /** Put `count` fresh guards at their posts (0 removes them all). */
@@ -72,10 +75,16 @@ export class GuardSquad {
       }
     }
     for (const g of this.guards) {
-      g.alert.setVisible(g.brain.state === 'chase');
       this.placeAlert(g);
+      this.showAlert(g, g.brain.state === 'chase');
     }
     return [...caught];
+  }
+
+  /** The "!" over a guard that is after a fox, with a sound when it appears. */
+  private showAlert(g: Guard, on: boolean): void {
+    if (on && !g.alert.visible) this.sounds.play('alert', g.character);
+    g.alert.setVisible(on);
   }
 
   private placeAlert(g: Guard): void {
@@ -88,7 +97,7 @@ export class GuardSquad {
       const row = rows[i];
       if (!row) return;
       g.mover.set(unpackPose(row[0], row[1], row[2], row[3]));
-      g.alert.setVisible(row[4] === 1);
+      this.showAlert(g, row[4] === 1);
     });
   }
 

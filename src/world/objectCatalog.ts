@@ -45,6 +45,7 @@ function def(
 }
 
 const FRUIT_TREE_BOX = [r(-7, -6, 14, 7)];
+const GREAT_TREE_BOX = [r(-9, -7, 18, 8)];
 const SMALL_PROP_BOX = [r(-6, -6, 12, 6)];
 
 /** Fence collider from its connection mask (N=1, E=2, S=4, W=8). Anchor = tile bottom-centre - 1px. */
@@ -76,6 +77,12 @@ export const OBJECTS = {
   tree_pear: def('tree_pear', 48, 56, 24, 52, 'tree', FRUIT_TREE_BOX),
   tree_cherry: def('tree_cherry', 48, 56, 24, 52, 'tree', FRUIT_TREE_BOX),
   tree_peach: def('tree_peach', 48, 56, 24, 52, 'tree', FRUIT_TREE_BOX),
+  // Great trees (80x88): two foxes have to shake them together.
+  great_apple: def('great_apple', 80, 88, 40, 83, 'greattree', GREAT_TREE_BOX),
+  great_orange: def('great_orange', 80, 88, 40, 83, 'greattree', GREAT_TREE_BOX),
+  great_pear: def('great_pear', 80, 88, 40, 83, 'greattree', GREAT_TREE_BOX),
+  great_cherry: def('great_cherry', 80, 88, 40, 83, 'greattree', GREAT_TREE_BOX),
+  great_peach: def('great_peach', 80, 88, 40, 83, 'greattree', GREAT_TREE_BOX),
   tree_oak: def('tree_oak', 48, 56, 24, 52, 'tree', [r(-7, -6, 14, 7)]),
   tree_pine: def('tree_pine', 32, 48, 16, 45, 'tree', [r(-5, -5, 10, 6)]),
   tree_pine_b: def('tree_pine_b', 32, 48, 16, 45, 'tree', [r(-5, -5, 10, 6)]),

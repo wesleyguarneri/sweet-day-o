@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { CharacterMotor } from '../src/characters/CharacterMotor.ts';
 import { PIP, WOLF_GUARD } from '../src/characters/characterDefs.ts';
 import { clearLine } from '../src/collision/sweep.ts';
+import { GUARD_COUNT } from '../src/game/Round.ts';
 import { fruitOfTree } from '../src/fruit/fruitCatalog.ts';
 import { scatterSpots } from '../src/fruit/scatter.ts';
 import { type FoxInfo, GuardBrain, type GuardWorld } from '../src/guards/GuardBrain.ts';
@@ -44,7 +45,7 @@ for (const id of Object.keys(MAPS) as MapId[]) {
   const fox = (x: number, y: number, immune = false, id = 0): FoxInfo => ({ id, x, y, immune });
 
   test(`${id}: guard posts are free, and guards can walk to every fruit tree`, () => {
-    assert.ok(map.guardPosts.length >= 3);
+    assert.ok(map.guardPosts.length >= GUARD_COUNT);
     for (const p of map.guardPosts) {
       assert.ok(!world.isBlocked({ x: p.x + hb.x, y: p.y + hb.y, w: hb.w, h: hb.h }));
       for (const t of trunks) {

@@ -2,6 +2,7 @@
 
 export interface Settings {
   guards: boolean;
+  muted: boolean;
 }
 
 const KEY = 'sweet-day-o.settings';
@@ -9,9 +10,9 @@ const KEY = 'sweet-day-o.settings';
 export function loadSettings(): Settings {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>;
-    return { guards: saved.guards !== false };
+    return { guards: saved.guards !== false, muted: saved.muted === true };
   } catch {
-    return { guards: true }; // storage blocked or unreadable
+    return { guards: true, muted: false }; // storage blocked or unreadable
   }
 }
 

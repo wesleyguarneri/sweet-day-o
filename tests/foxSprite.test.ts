@@ -6,7 +6,7 @@ import { buildFoxSheet } from '../tools/pixel/fox.mjs';
 test('no fox frame is cut off: its edge pixels are all empty', () => {
   const { frameWidth: w, frameHeight: h, framesPerRow } = PIP;
   const sheet = buildFoxSheet();
-  assert.deepEqual([sheet.w, sheet.h], [w * framesPerRow, h * 4]);
+  assert.deepEqual([sheet.w, sheet.h], [w * framesPerRow, h * 6]);
   for (let y = 0; y < sheet.h; y++) {
     for (let x = 0; x < sheet.w; x++) {
       const fx = x % w;

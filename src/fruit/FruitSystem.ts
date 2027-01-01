@@ -14,7 +14,19 @@ import type { Rect, Vec2 } from '../collision/geometry.ts';
 import { DEPTH } from '../config/gameConfig.ts';
 import type { MapData } from '../world/MapData.ts';
 import { objectDef } from '../world/objectCatalog.ts';
-import { FRUIT_KINDS, FRUIT_SPRITE, FRUIT_TUNING, type FruitKind, fruitFrame, fruitOfTree, fruitSpots, rollFruitCount } from './fruitCatalog.ts';
+import type { Sounds } from '../audio/Sounds.ts';
+import {
+  FRUIT_KINDS,
+  FRUIT_SPRITE,
+  FRUIT_TUNING,
+  type FruitKind,
+  GREAT_TREE_EXTRA,
+  fruitFrame,
+  fruitOfTree,
+  fruitSpots,
+  isGreatTree,
+  rollFruitCount,
+} from './fruitCatalog.ts';
 import { FruitTreeState } from './FruitTreeState.ts';
 import type { FruitRows, LooseRow } from '../online/gameProtocol.ts';
 import { scatterSpots } from './scatter.ts';
@@ -22,20 +34,29 @@ import { findLandingSpot } from './landing.ts';
 
 /** How long a guest waits for the host before trying the same fruit again (ms). */
 const ASK_MS = 600;
+/** A great tree creaks this often while a fox struggles with it (s). */
+const CREAK_SECONDS = 0.6;
 
-interface FruitTree {
+export interface FruitTree {
   kind: FruitKind;
+  /** Takes two foxes, then drops everything at once. */
+  great: boolean;
+  /** False while a great tree is left out of the round (see `setGreatTrees`). */
+  present: boolean;
   /** Tree ground anchor (world px). */
   x: number;
   y: number;
   /** Trunk centre used for "close enough to shake". */
   trunk: Vec2;
+  halfWidth: number;
   /** Tree sprite mirrored? Fruit positions and sprites mirror with it. */
   flip: boolean;
   state: FruitTreeState;
   spots: Vec2[];
   hanging: (Phaser.GameObjects.Image | null)[];
   sprite: Phaser.GameObjects.Image | null;
+  /** Seconds until the next creak. */
+  creakIn: number;
 }
 
 interface GroundFruit {
@@ -62,6 +83,7 @@ export class FruitSystem {
   private readonly world: CollisionWorld;
   private readonly standBox: Rect;
   private readonly random: () => number;
+  private readonly sounds: Sounds;
   /** Fruit on its way down, so a new round can cancel it. */
   private readonly falling = new Set<{ stop(): void }>();
   /** Every fruit off the trees and not yet collected, in the form sent to guests. */
@@ -82,12 +104,14 @@ export class FruitSystem {
     world: CollisionWorld,
     treeSprites: ReadonlyMap<string, Phaser.GameObjects.Image>,
     standBox: Rect,
+    sounds: Sounds,
     random: () => number = Math.random,
   ) {
     this.scene = scene;
     this.world = world;
     this.standBox = standBox;
     this.random = random;
+    this.sounds = sounds;
     for (const o of map.objects) {
       const kind = fruitOfTree(o.kind);
       if (!kind) continue;
@@ -95,17 +119,22 @@ export class FruitSystem {
       const c = def.colliders[0];
       const flip = !!o.flipX;
       // Mirroring a sprite about its anchor maps pixel offset dx to -dx - 1.
-      const spots = fruitSpots().map((s) => ({ x: flip ? -s.x - 1 : s.x, y: s.y }));
+      const great = isGreatTree(o.kind);
+      const spots = fruitSpots(great).map((s) => ({ x: flip ? -s.x - 1 : s.x, y: s.y }));
       const tree: FruitTree = {
         kind,
+        great,
+        present: true,
         x: o.x,
         y: o.y,
         trunk: { x: o.x + c.x + c.w / 2, y: o.y + c.y + c.h / 2 },
+        halfWidth: c.w / 2,
         flip,
         state: new FruitTreeState(spots.length),
         spots,
         hanging: [],
         sprite: treeSprites.get(`${o.x},${o.y}`) ?? null,
+        creakIn: 0,
       };
       this.fillTree(tree);
       this.trees.push(tree);
@@ -116,9 +145,19 @@ export class FruitSystem {
     return this.trees.reduce((n, t) => n + t.state.hangingCount, 0);
   }
 
+  /** Put the great trees on the map or take them away: one fox alone can't use them. Call `reset` afterwards. */
+  setGreatTrees(present: boolean): void {
+    this.world.setPresent('greattree', present);
+    for (const t of this.trees) {
+      if (!t.great) continue;
+      t.present = present;
+      t.sprite?.setVisible(present);
+    }
+  }
+
   /** Roll how much fruit this tree bears and hang it. */
   private fillTree(tree: FruitTree): void {
-    tree.state.fill(rollFruitCount(this.random()), this.random);
+    tree.state.fill(rollFruitCount(this.random()) + (tree.great ? GREAT_TREE_EXTRA : 0), this.random);
     this.hangAll(tree);
   }
 
@@ -130,9 +169,7 @@ export class FruitSystem {
 
   private makeHanging(tree: FruitTree, i: number): Phaser.GameObjects.Image {
     const s = tree.spots[i];
-    // The fruit sprite's spot pixel must land exactly on the tree's spot pixel.
-    const spotX = tree.flip ? FRUIT_SPRITE.w - 1 - FRUIT_SPRITE.spotX : FRUIT_SPRITE.spotX;
-    const img = this.scene.add.image(tree.x + s.x - spotX, tree.y + s.y - FRUIT_SPRITE.spotY, ASSET_KEYS.objects, fruitFrame(tree.kind));
+    const img = this.scene.add.image(hangX(tree, i), tree.y + s.y - FRUIT_SPRITE.spotY, ASSET_KEYS.objects, fruitFrame(tree.kind));
     img.setOrigin(0, 0);
     img.setFlipX(tree.flip);
     // Just above its tree in the y-sort, so it follows the tree's layering.
@@ -143,10 +180,11 @@ export class FruitSystem {
   /** The fruit tree whose trunk is nearest to `p` and within reach, if any. */
   treeInReach(p: Vec2): FruitTree | null {
     let best: FruitTree | null = null;
-    let bestD: number = FRUIT_TUNING.shakeReach;
+    let bestD = Infinity;
     for (const t of this.trees) {
+      if (!t.present) continue;
       const d = Math.hypot(t.trunk.x - p.x, t.trunk.y - p.y);
-      if (d <= bestD) {
+      if (d <= (t.great ? FRUIT_TUNING.greatShakeReach : FRUIT_TUNING.shakeReach) && d < bestD) {
         best = t;
         bestD = d;
       }
@@ -155,19 +193,17 @@ export class FruitSystem {
   }
 
   /**
-   * Shake the nearest tree in reach of `p`. `characters` are everyone's
-   * positions: fruit lands away from them so it can be seen on the ground.
-   * Returns how many fruit fell, or -1 if no fruit tree was in reach.
+   * Shake a tree: a couple of fruit fall, or everything on a great tree.
+   * `characters` are everyone's positions: fruit lands away from them so it
+   * can be seen on the ground. Returns how many fruit fell.
    */
-  shake(p: Vec2, characters: readonly Vec2[] = [p]): number {
-    const tree = this.treeInReach(p);
-    if (!tree) return -1;
+  shake(tree: FruitTree, characters: readonly Vec2[]): number {
     if (!tree.state.canShake) return 0;
     const room = FRUIT_TUNING.maxGroundFruit - this.ground.length - this.falling.size;
     // Only take fruit off the tree if it has somewhere to land.
     const landings: Vec2[] = [];
     const taken = this.ground.map((g) => ({ x: g.x, y: g.y }));
-    for (let k = 0; k < Math.min(FRUIT_TUNING.dropsPerShake, Math.max(0, room)); k++) {
+    for (let k = 0; k < Math.min(tree.great ? tree.state.hangingCount : FRUIT_TUNING.dropsPerShake, Math.max(0, room)); k++) {
       const spot = findLandingSpot(
         this.world,
         this.standBox,
@@ -177,6 +213,9 @@ export class FruitSystem {
         [...taken, ...landings],
         characters,
         FRUIT_TUNING.landingClearance,
+        tree.great ? 60 : undefined,
+        tree.great ? FRUIT_TUNING.greatLandingMin : undefined,
+        tree.great ? FRUIT_TUNING.greatLandingMax : undefined,
       );
       if (spot) landings.push(spot);
     }
@@ -186,20 +225,33 @@ export class FruitSystem {
       tree.hanging[spotIndex] = null;
       if (img) this.fall(tree.kind, img, landings[k]);
     });
-    // After the falling fruit is detached, so the wobble never nudges it.
     this.wobble(tree);
     return dropped.length;
   }
 
-  /** Little left-right shiver of the tree sprite (whole pixels only). */
+  /** A fox is struggling with a great tree: it creaks and barely moves. */
+  strain(tree: FruitTree, dt: number): void {
+    tree.creakIn -= dt;
+    if (tree.creakIn > 0) return;
+    tree.creakIn = CREAK_SECONDS;
+    this.sway(tree, [1, 0]);
+    this.sounds.play('strain', tree.trunk);
+  }
+
+  /** Little left-right shiver of a shaken tree. */
   private wobble(tree: FruitTree): void {
-    const targets: Phaser.GameObjects.Image[] = [];
-    if (tree.sprite) targets.push(tree.sprite);
-    for (const h of tree.hanging) if (h) targets.push(h);
-    const base = targets.map((t) => t.x);
-    const pattern = [1, -1, 1, -1, 0];
+    tree.creakIn = CREAK_SECONDS;
+    this.sway(tree, tree.great ? [2, -2, 2, -2, 1, -1, 1, 0] : [1, -1, 1, -1, 0]);
+    this.sounds.play(tree.great ? 'greatShake' : 'shake', tree.trunk);
+  }
+
+  /** Move the tree and the fruit still on it sideways by each of these in turn (whole pixels only). */
+  private sway(tree: FruitTree, pattern: readonly number[]): void {
     pattern.forEach((dx, i) => {
-      this.scene.time.delayedCall(i * 50, () => targets.forEach((t, k) => t.active && t.setX(base[k] + dx)));
+      this.scene.time.delayedCall(i * 50, () => {
+        tree.sprite?.setX(tree.x + dx);
+        tree.hanging.forEach((h, k) => h?.setX(hangX(tree, k) + dx));
+      });
     });
   }
 
@@ -237,6 +289,7 @@ export class FruitSystem {
         }
         const g: GroundFruit = { id, kind, x: land.x, y: land.y, image: img, shadow, collectible: false, askedUntil: 0 };
         this.ground.push(g);
+        this.sounds.play('land', land);
         // A tiny bounce, then it can be picked up.
         this.scene.tweens.add({
           targets: img,
@@ -331,7 +384,7 @@ export class FruitSystem {
     this.loose.clear();
     this.revision++;
     for (const t of this.trees) {
-      if (!bare) {
+      if (!bare && t.present) {
         this.fillTree(t);
         continue;
       }
@@ -386,6 +439,7 @@ export class FruitSystem {
 
   /** Fruit hops up toward the collector's head and fades out. */
   private collectAnimation(g: GroundFruit, c: Collector): void {
+    this.sounds.play('pickup', g);
     this.scene.tweens.killTweensOf(g.image);
     g.shadow.destroy();
     g.image.setDepth(DEPTH.fallingFruit);
@@ -399,6 +453,11 @@ export class FruitSystem {
       onComplete: () => g.image.destroy(),
     });
   }
+}
+
+/** World x of the left edge of the fruit on spot `i`: its spot pixel lands exactly on the tree's. */
+function hangX(tree: FruitTree, i: number): number {
+  return tree.x + tree.spots[i].x - (tree.flip ? FRUIT_SPRITE.w - 1 - FRUIT_SPRITE.spotX : FRUIT_SPRITE.spotX);
 }
 
 function nearest(foxes: readonly Collector[], p: Vec2): Collector {

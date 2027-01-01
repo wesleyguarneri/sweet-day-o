@@ -11,7 +11,7 @@
 
 import { type Rect, type Vec2, contains, containsPoint, intersects, offset } from './geometry.ts';
 
-export type SolidTag = 'tree' | 'rock' | 'building' | 'fence' | 'prop' | 'plant' | 'hedge' | 'boundary' | 'water';
+export type SolidTag = 'tree' | 'greattree' | 'rock' | 'building' | 'fence' | 'prop' | 'plant' | 'hedge' | 'boundary' | 'water';
 
 export interface StaticSolid {
   rect: Rect;
@@ -46,6 +46,7 @@ export class CollisionWorld {
   private readonly solids: StaticSolid[] = [];
   private readonly fields: SolidPointField[] = [];
   private readonly overrides: Rect[] = [];
+  private readonly absent = new Set<SolidTag>();
 
   constructor(bounds: Rect, options: CollisionWorldOptions = {}) {
     this.bounds = bounds;
@@ -72,6 +73,12 @@ export class CollisionWorld {
     });
   }
 
+  /** Make every solid with this tag vanish, or come back. */
+  setPresent(tag: SolidTag, present: boolean): void {
+    if (present) this.absent.delete(tag);
+    else this.absent.add(tag);
+  }
+
   addField(field: SolidPointField): void {
     this.fields.push(field);
   }
@@ -86,7 +93,7 @@ export class CollisionWorld {
     this.forCells(r, (key) => {
       if (found) return;
       for (const s of this.grid.get(key) ?? []) {
-        if (intersects(s.rect, r)) {
+        if (intersects(s.rect, r) && !this.absent.has(s.tag)) {
           found = s;
           return;
         }

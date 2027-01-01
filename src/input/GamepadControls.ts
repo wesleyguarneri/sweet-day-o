@@ -10,6 +10,7 @@ const MENU_TILT = 0.5;
 export class GamepadControls implements PlayerControls {
   readonly id: string;
   readonly label: string;
+  readonly actionKey = 'a';
   private readonly plugin: Phaser.Input.Gamepad.GamepadPlugin;
   private readonly index: number;
   private wasAction = false;

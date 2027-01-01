@@ -25,6 +25,6 @@ export class RemoteMover {
     const { x, y } = this.character;
     const far = Math.hypot(g.x - x, g.y - y) > JUMP;
     const t = far ? 1 : 1 - Math.exp(-CATCH_UP * dt);
-    this.character.pose(x + (g.x - x) * t, y + (g.y - y) * t, g.facing, g.moving);
+    this.character.pose(x + (g.x - x) * t, y + (g.y - y) * t, g.facing, g.moving, g.effort);
   }
 }

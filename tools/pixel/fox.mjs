@@ -1,7 +1,8 @@
 // "Pip" — the original fox-cub character for Sweet Day-O.
 // The fox is 16x20, drawn inside 24x22 frames so its tail, scarf and ears have
 // room to move. Spritesheet: 8 columns (idle 0-3, walk 0-3) x 4 rows
-// (down, up, left, right). Mirrored in src/characters/characterDefs.ts.
+// (down, up, left, right), then two rows (left, right) of shaking a tree 0-3
+// and struggling with one that won't budge 0-3. Mirrored in src/characters/characterDefs.ts.
 
 import { Img } from './canvas.mjs';
 
@@ -34,6 +35,7 @@ function palette(scarf = SCARF_TEAL) {
     s: scarf.s,
     S: scarf.S,
     t: lighten(scarf.s),
+    d: '#9adcff',
   };
 }
 
@@ -251,9 +253,38 @@ function composeFrame(img, ox, oy, dir, mode, f, pal) {
   drawScarf(img, ox, oy + bodyDy, dir, mode, f, pal);
 }
 
+// Front legs reaching out to a trunk on the right.
+const ARMS = ['ooooo.', 'OOObbo', 'ooOObo', '..ooo.'];
+
+/**
+ * Pushing at a trunk, facing right.
+ * @param mode 'shake' (quick rocking) | 'heave' (leaning in, slipping, eyes shut)
+ */
+function composeEffort(img, ox, oy, mode, f, pal) {
+  drawShadow(img, ox, oy);
+  const heave = mode === 'heave';
+  // Shake: rock back and forth. Heave: lean in, hold and tremble, slip back.
+  const lean = heave ? [0, 1, 0, 1][f] : [-1, 0, 1, 0][f];
+  const dip = heave ? [1, 1, 1, 0][f] : f % 2 ? -1 : 0;
+  const [back, front] = FEET.side;
+  // Feet brace behind the body; while heaving the back one scrabbles.
+  drawFoot(img, ox + back - 2 - (heave && f === 2 ? 1 : 0), oy + 17, heave && f === 3 ? 'lift' : 'ground', pal);
+  drawFoot(img, ox + front - 1, oy + 17, dip < 0 ? 'long' : 'ground', pal);
+  const x = ox + lean;
+  img.paint(SIDE_TAIL, pal, x + (heave ? (f % 2 ? -1 : 0) : 0), oy + SIDE_TAIL_Y + dip + (heave && f === 1 ? -1 : 0));
+  const body = heave ? blink(SIDE_BODY, SIDE_EYES) : SIDE_BODY;
+  img.paint(body.slice(11), pal, x, oy + 11 + Math.min(dip, 0));
+  img.paint(body.slice(0, 11), pal, x, oy + dip);
+  drawScarf(img, x, oy + dip, 'right', 'idle', f, pal);
+  // Paws stay on the bark while the body rocks.
+  img.paint(ARMS, pal, ox + 12, oy + 11 + (heave ? 1 : 0));
+  // Sweat flies off.
+  if (heave) for (const [dx, dy] of [[[2, 4]], [[1, 2], [3, 5]], [[0, 1], [1, 4]], [[0, 3]]][f]) img.fillRect(ox + dx, oy + dy, 1, 2, pal.d);
+}
+
 export function buildFoxSheet(scarf = SCARF_TEAL) {
   const pal = palette(scarf);
-  const sheet = new Img(FRAME_W * 8, FRAME_H * 4);
+  const sheet = new Img(FRAME_W * 8, FRAME_H * 6);
   for (let i = 0; i < 8; i++) {
     const mode = i < 4 ? 'idle' : 'walk';
     const put = (dir, row, flipX = false) => {
@@ -266,6 +297,11 @@ export function buildFoxSheet(scarf = SCARF_TEAL) {
     put('up', 1);
     put('right', 2, true); // left is right, mirrored
     put('right', 3);
+    for (const row of [4, 5]) {
+      const frame = new Img(FRAME_W, FRAME_H);
+      composeEffort(frame, PAD_X, PAD_Y, i < 4 ? 'shake' : 'heave', i % 4, pal);
+      sheet.blit(frame, i * FRAME_W, row * FRAME_H, { flipX: row === 4 });
+    }
   }
   return sheet;
 }

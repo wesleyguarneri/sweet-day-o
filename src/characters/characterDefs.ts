@@ -2,7 +2,7 @@
 // local player) and the wolf guard.
 
 import { GUARD_TUNING } from '../guards/guardTuning.ts';
-import type { MotorConfig } from './CharacterMotor.ts';
+import type { Effort, MotorConfig } from './CharacterMotor.ts';
 import type { Direction } from './movement.ts';
 
 export interface CharacterDef {
@@ -21,6 +21,8 @@ export interface CharacterDef {
   walkFrames: number[];
   idleFrameRate: number;
   walkFrameRate: number;
+  /** Shaking and struggling with a trunk; only drawn from the side. */
+  efforts?: Record<Effort, { frames: number[]; frameRate: number }> & { rows: { left: number; right: number } };
   motor: MotorConfig;
 }
 
@@ -38,6 +40,11 @@ export const PIP: CharacterDef = {
   walkFrames: [4, 5, 6, 7],
   idleFrameRate: 3,
   walkFrameRate: 10,
+  efforts: {
+    rows: { left: 4, right: 5 },
+    shake: { frames: [0, 1, 2, 3], frameRate: 16 },
+    heave: { frames: [4, 5, 6, 7], frameRate: 8 },
+  },
   motor: {
     speed: 84,
     acceleration: 1100,
@@ -57,6 +64,7 @@ export const WOLF_GUARD: CharacterDef = {
   frameHeight: 28,
   anchor: { x: 8, y: 26 },
   walkFrameRate: 9,
+  efforts: undefined,
   motor: { ...PIP.motor, speed: GUARD_TUNING.dashSpeed, acceleration: 700 },
 };
 

@@ -169,13 +169,17 @@ export class GuardBrain {
   }
 
   private follow(at: Vec2, speed: number): void {
-    while (this.path.length > 0 && Math.hypot(this.path[0].x - at.x, this.path[0].y - at.y) < 2.5) this.path.shift();
+    const { path } = this;
+    const left = () => Math.hypot(path[0].x - at.x, path[0].y - at.y);
+    // Corners may be cut a little, but not if something is in the way of the next leg.
+    while (path.length > 0 && left() < 2.5 && (path.length === 1 || left() < 0.6 || this.world.nav.clear(at, path[1]))) path.shift();
     const next = this.path[0];
     if (!next) {
       this.velocity = { x: 0, y: 0 };
       return;
     }
     const d = Math.hypot(next.x - at.x, next.y - at.y);
-    this.velocity = { x: ((next.x - at.x) / d) * speed, y: ((next.y - at.y) / d) * speed };
+    const pace = d < 2.5 ? Math.min(speed, d * 12) : speed; // settle on the corner instead of overshooting
+    this.velocity = { x: ((next.x - at.x) / d) * pace, y: ((next.y - at.y) / d) * pace };
   }
 }

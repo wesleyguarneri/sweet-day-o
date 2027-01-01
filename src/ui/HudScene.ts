@@ -2,12 +2,13 @@
 // clock and the team's progress toward the shared fruit goal at the top, a
 // countdown until the guards move, and
 // one small panel per local player in the top-right corner — their tag and
-// how many fruit they've collected. Scaled by the same whole-number factor
+// how many fruit they've collected, and bars for how fast that lets them run. Scaled by the same whole-number factor
 // as the world so it stays pixel-crisp.
 
 import Phaser from 'phaser';
 import { ASSET_KEYS } from '../assets/assetManifest.ts';
 import { deviceZoom } from '../camera/CameraController.ts';
+import { SPEED_STAGES, speedStage } from '../game/carrySpeed.ts';
 import { type Round, teamGoal } from '../game/Round.ts';
 import type { PlayerManager } from '../players/PlayerManager.ts';
 import { PLAYER_COLORS } from '../players/playerColors.ts';
@@ -29,6 +30,8 @@ const PANEL_H = 13;
 const GAP = 2;
 const MARGIN = 4;
 const BAR_W = 60;
+/** Speed bars: four, 2px wide and 1px apart, plus a gap. */
+const SPEED_W = SPEED_STAGES.length * 3 + 2;
 
 export class HudScene extends Phaser.Scene {
   /** Everything the last drawing depended on (cheap dirty check). */
@@ -64,7 +67,7 @@ export class HudScene extends Phaser.Scene {
     cam.setScroll(-(cam.width - cam.width / zoom) / 2, -(cam.height - cam.height / zoom) / 2);
     const viewW = Math.floor(this.scale.width / zoom);
 
-    const panelW = (digits: string) => 4 + 13 + 2 + 8 + 1 + digits.length * 4 + 3;
+    const panelW = (digits: string) => 4 + 13 + 2 + 8 + 1 + digits.length * 4 + 3 + SPEED_W;
     const counts = manager.players.map((p) => String(p.basket.length));
     const panelsLeft = viewW - MARGIN - Math.max(0, ...counts.map(panelW));
     const goalRight = this.drawGoal(state, viewW, panelsLeft, zoom);
@@ -80,6 +83,12 @@ export class HudScene extends Phaser.Scene {
       g.fillStyle(0x2b1d2e, 0.82).fillRect(x, y, w, PANEL_H);
       g.fillStyle(color.main, 1).fillRect(x, y, 2, PANEL_H);
       g.lineStyle(1, 0x2b1d2e, 1).strokeRect(x + 0.5, y + 0.5, w - 1, PANEL_H - 1);
+      // One bar fewer for every stage the load slows this fox down.
+      const bars = SPEED_STAGES.length - speedStage(p.basket.length);
+      for (let i = 0; i < SPEED_STAGES.length; i++) {
+        const h = 2 + i;
+        g.fillStyle(i < bars ? 0xfff3dc : 0x6e4a5e, 1).fillRect(x + w - SPEED_W + i * 3, y + 9 - h, 2, h);
+      }
       this.root.add(g);
       // Tag (13x11, drawn without its pointer area clipped).
       this.root.add(this.add.image(x + 4, y + 1, ASSET_KEYS.objects, `tag_${p.index + 1}`).setOrigin(0, 0));

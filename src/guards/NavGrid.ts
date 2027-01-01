@@ -31,9 +31,16 @@ export class NavGrid {
     this.from = new Int32Array(n);
     this.seen = new Uint32Array(n);
     this.done = new Uint32Array(n);
-    for (let i = 0; i < n; i++) {
+    this.refresh();
+  }
+
+  /** Look again at where one can stand, after the world has changed. */
+  refresh(): void {
+    const { world, box } = this;
+    for (let i = 0; i < this.free.length; i++) {
       const p = this.center(i);
-      this.free[i] = world.isBlocked({ x: p.x + box.x, y: p.y + box.y, w: box.w, h: box.h }) ? 0 : 1;
+      // Half a pixel to spare, so nobody has to stand exactly flush with a wall.
+      this.free[i] = world.isBlocked({ x: p.x + box.x - 0.5, y: p.y + box.y - 0.5, w: box.w + 1, h: box.h + 1 }) ? 0 : 1;
     }
   }
 
@@ -63,6 +70,11 @@ export class NavGrid {
       }
     }
     return best;
+  }
+
+  /** Can one walk straight from `a` to `b`? */
+  clear(a: Vec2, b: Vec2): boolean {
+    return clearLine(this.world, this.box, a, b, 1);
   }
 
   /** Straight legs from `a` to `b` (without `a`), or null if there is no way. */

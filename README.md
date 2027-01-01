@@ -5,7 +5,7 @@ A 2D pixel-art orchard game, built one milestone at a time.
 **Current milestone — Phase 5: Online rooms.** One to five foxes work together to gather fruit (30
 per fox) before three minutes run out, while computer-controlled wolf guards hunt them through a
 village of woods, ponds, hedges and homes. Play on one screen, or online in a private room with a 4-letter
-code. There are no pressure plates or carrying limits yet.
+code. There are no pressure plates yet.
 
 ## Running
 
@@ -32,16 +32,24 @@ npm run dev        # http://localhost:5173
 - **Starting:** choose **Start game**, then how many foxes are playing. The keyboard fits four; a
   fifth needs a gamepad. Someone playing alone can use any control set.
 - **Goal:** 30 fruit per fox, all together, within 3 minutes. If time runs out, the guards win.
-- **Guards:** one for 1–2 foxes, two for 3–4, three for 5. They stand still for the first 5 seconds.
+- **Guards:** always two, controlled by the computer. They start beside the foxes and stand still for
+  the first 5 seconds.
   A caught fox drops all its fruit on the ground, where any fox can pick it up again, and can't be
   caught again for 3.85 seconds. The guard stands still for 2.2 seconds after a catch. Guards can't see through hedges or buildings.
 - **Settings:** guards can be switched off. The choice is remembered in the browser.
+- **Sound:** the speaker button or the M key switches the sound effects off and on. This is remembered too.
 - **After a round:** play again with the same foxes, or go back to the menu.
-- **Shaking:** stand next to a fruit tree's trunk and press your shake button. Up to 2 fruit fall.
-  The same tree can be shaken again after 0.6 s.
+- **Shaking:** stand next to a fruit tree's trunk and press your shake button. The fox grabs the nearer
+  side of the trunk and up to 2 fruit fall. The same tree can be shaken again after 0.6 s.
+- **Great trees:** four huge trees bear 8 to 10 fruit each, but need two foxes, one on each side. The
+  first to press struggles and calls for help until the second presses on the other side; then all the
+  fruit falls at once. Walking away lets go. They only appear with two or more foxes.
+- **Hints:** with a keyboard or gamepad, a label over the fox shows the key and what it does right now.
 - **Collecting:** stand over fruit on the ground and press the same button. Each press picks up one
   fruit, so tap quickly to clear a pile. The panels in the top-right show each player's count.
-- **Regrowth:** picked spots regrow fruit after 30 s. The map has 13 fruit trees: apple, cherry,
+- **Speed:** foxes have four speeds: fastest with 0–7 fruit, then slower at 8, 16 and 24. The bars in
+  each player's panel show the current one. Being caught empties the basket, so the fox is fast again.
+- **Regrowth:** picked spots regrow fruit after 30 s. Besides the great trees, the map has 13 fruit trees: apple, cherry,
   orange, peach and pear, with 3 fruit (60% of trees), 4 (30%) or 5 (10%),
   rolled again every round.
 - **Shared screen:** everyone stays on one screen. The camera zooms out in whole-number steps (down
@@ -80,7 +88,7 @@ Other scripts:
 npm run build      # type-check + production build into dist/
 npm start          # serve dist/ and online rooms (production)
 npm run preview    # serve the production build locally
-npm test           # unit tests (movement, collision, map, leash, camera zoom, fruit, round, guards, menu tour, online rooms)
+npm test           # unit tests (movement, collision, map, leash, camera zoom, fruit, trees, speed, round, guards, menu tour, online rooms)
 npm run typecheck
 npm run assets     # regenerate all pixel art into public/assets/
 ```
@@ -127,7 +135,8 @@ src/
     PlayerManager.ts         control sets, colours, tags, baskets, being caught
     groupLeash.ts            keeps the group close enough to share the screen
     playerColors.ts          the five player colours
-  game/                      engine-free round rules (goal, clock, outcome) + saved settings
+  game/                      engine-free round rules (goal, clock, outcome), speed by load + saved settings
+  audio/Sounds.ts            every sound effect, generated with the Web Audio API
   guards/
     GuardBrain.ts            engine-free AI: patrol, chase, search
     NavGrid.ts               A* pathfinding
@@ -135,6 +144,8 @@ src/
     guardTuning.ts           speeds, sight range, timings
   fruit/
     FruitSystem.ts           hanging/falling/ground fruit sprites, shaking, pickup
+    TreeWork.ts              foxes shaking trees, alone or two at a great tree
+    treeSides.ts             where a fox stands at a trunk
     FruitTreeState.ts        engine-free tree state (spots, cooldown, regrowth)
     fruitCatalog.ts          fruit kinds, spots on each tree, tuning values
     scatter.ts               where a caught fox's fruit lands
@@ -143,11 +154,13 @@ src/
     characterDefs.ts         Pip's data + one variant per player colour
     CharacterMotor.ts        engine-free simulation (velocity, facing, collision)
     Character.ts             motor + MovementSource + animated sprite
-    CharacterAnimations.ts   idle/walk × 4 directions
+    CharacterAnimations.ts   idle/walk × 4 directions, shaking and struggling × 2 sides
     movement.ts              pure maths: normalisation, acceleration, facing
   input/                     PlayerControls interface, keyboard control sets, gamepads, touch stick
   camera/                    group-framing follow camera + engine-free zoom maths
   ui/HudScene.ts             clock, team goal bar + per-player fruit counters
+  ui/FoxHints.ts             key and help labels over the foxes
+  ui/SoundButton.ts          mute button and M key
   ui/Menus.ts                title, settings, fox count and result screens
 server/                      room server (relay.ts) + production web server (main.ts)
 tools/                       pixel-art generator (PNG encoder, palette, sprites)

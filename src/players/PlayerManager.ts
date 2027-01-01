@@ -16,6 +16,7 @@
 import Phaser from 'phaser';
 import { ASSET_KEYS } from '../assets/assetManifest.ts';
 import { Character } from '../characters/Character.ts';
+import type { Effort } from '../characters/CharacterMotor.ts';
 import { pipVariant } from '../characters/characterDefs.ts';
 import type { CollisionWorld } from '../collision/CollisionWorld.ts';
 import type { Vec2 } from '../collision/geometry.ts';
@@ -24,11 +25,23 @@ import { KEYBOARD_SCHEMES, KeyboardControls } from '../input/KeyboardControls.ts
 import type { PlayerControls } from '../input/PlayerControls.ts';
 import { TouchControls } from '../input/TouchControls.ts';
 import type { FruitKind } from '../fruit/fruitCatalog.ts';
+import type { Side } from '../fruit/treeSides.ts';
+import { carrySpeed } from '../game/carrySpeed.ts';
 import { GUARD_TUNING } from '../guards/guardTuning.ts';
 import type { Pose } from '../online/gameProtocol.ts';
 import { RemoteMover } from '../online/RemoteMover.ts';
 import { type Spread, leashRect } from './groupLeash.ts';
 import { MAX_LOCAL_PLAYERS } from './playerColors.ts';
+
+export interface Bracing {
+  kind: Effort;
+  /** Seconds since it started. */
+  age: number;
+  /** Which way the trunk is. */
+  readonly toward: Side;
+  /** Direction held since before the press: it doesn't count as letting go. */
+  held: Vec2 | null;
+}
 
 export interface LocalPlayer {
   /** 0-based slot; also the colour index. Shown to people as index + 1. */
@@ -43,12 +56,18 @@ export interface LocalPlayer {
   stunned: number;
   immune: number;
   noPickup: number;
+  /** Set while this fox is braced against a tree (foxes on this computer only). */
+  effort: Bracing | null;
   /** Set when somebody on another computer controls this fox. */
   remote: RemoteMover | null;
 }
 
 /** Longest simulation step (s); longer frames are split into several steps. */
 const MAX_SUBSTEP = 1 / 60;
+/** How long shaking a tree takes (s)… */
+const SHAKE_SECONDS = 0.45;
+/** …and how long before a fox can run off in the middle of it. */
+const ROOTED_SECONDS = 0.2;
 
 export class PlayerManager {
   readonly players: LocalPlayer[] = [];
@@ -113,6 +132,7 @@ export class PlayerManager {
       stunned: 0,
       immune: 0,
       noPickup: 0,
+      effort: null,
       remote: remote ? new RemoteMover(character) : null,
     });
     this.version++;
@@ -133,21 +153,24 @@ export class PlayerManager {
     this.players.find((p) => p.index === index)?.remote?.set(pose);
   }
 
-  /** Guest: what the host says about a fox. Our own fox keeps its position. */
-  applyRemote(index: number, pose: Pose, carried: number, immune: number): void {
+  /** Guest: what the host says about a fox. Our own fox keeps its position. True if it has just been caught. */
+  applyRemote(index: number, pose: Pose, carried: number, immune: number): boolean {
     const p = this.players.find((q) => q.index === index);
-    if (!p) return;
+    if (!p) return false;
     p.remote?.set(pose);
     if (p.basket.length !== carried) {
       p.basket = Array.from({ length: carried }, () => 'apple');
       this.version++;
     }
     // Immunity only ever jumps up when a guard has just caught this fox.
-    if (immune > p.immune + 1) {
+    const caught = immune > p.immune + 1;
+    if (caught) {
+      p.effort = null;
       p.stunned = GUARD_TUNING.stunSeconds;
       p.noPickup = GUARD_TUNING.noPickupSeconds;
     }
     p.immune = immune;
+    return caught;
   }
 
   /** Remove every fox (back to the menu). */
@@ -189,7 +212,40 @@ export class PlayerManager {
 
   /** Everyone stands still. */
   halt(): void {
-    for (const p of this.players) p.character.halt();
+    for (const p of this.players) {
+      p.effort = null;
+      p.character.halt();
+    }
+  }
+
+  /** Start shaking or struggling with a tree whose trunk is on the other side from `side`; `at` is where to stand. */
+  brace(p: LocalPlayer, kind: Effort, side: Side, at: Vec2 | null): void {
+    const { x, y } = p.character.intent();
+    p.effort = { kind, age: 0, toward: side === 1 ? -1 : 1, held: x !== 0 || y !== 0 ? { x, y } : null };
+    p.character.brace(kind, side === 1 ? 'left' : 'right', at);
+  }
+
+  /** The great tree gave way: end the struggle with a shake. */
+  finishHeave(p: LocalPlayer): void {
+    if (p.effort?.kind !== 'heave') return;
+    p.effort = { ...p.effort, kind: 'shake', age: 0, held: null };
+    p.character.brace('shake', p.character.motor.facing, null);
+  }
+
+  /** Time passes for a braced fox; moving away ends it. */
+  private updateEffort(p: LocalPlayer, dt: number): void {
+    const e = p.effort;
+    if (!e) return;
+    e.age += dt;
+    const { x, y } = p.character.intent();
+    const length = Math.hypot(x, y);
+    if (e.held && x * e.held.x + y * e.held.y < 0.8 * length * Math.hypot(e.held.x, e.held.y)) e.held = null;
+    if (length === 0) e.held = null;
+    const leaving = length > 0 && !e.held && x * e.toward < 0.5 * length;
+    const done = e.kind === 'shake' ? e.age >= SHAKE_SECONDS || (e.age >= ROOTED_SECONDS && length > 0) : leaving;
+    if (!done) return;
+    p.effort = null;
+    p.character.motor.effort = null;
   }
 
   /**
@@ -203,6 +259,8 @@ export class PlayerManager {
       p.stunned = Math.max(0, p.stunned - dt);
       p.immune = Math.max(0, p.immune - dt);
       p.noPickup = Math.max(0, p.noPickup - dt);
+      p.character.motor.speedScale = carrySpeed(p.basket.length);
+      if (!p.remote) this.updateEffort(p, dt);
       // Blink while the guards can't catch this fox.
       p.character.sprite.setAlpha(p.immune > 0 && Math.floor(p.immune * 8) % 2 === 0 ? 0.45 : 1);
     }
@@ -218,6 +276,10 @@ export class PlayerManager {
         if (p.remote) continue;
         if (p.stunned > 0) {
           p.character.halt();
+          continue;
+        }
+        if (p.effort) {
+          p.character.strain(sub);
           continue;
         }
         if (!this.sharedScreen) {
@@ -246,6 +308,7 @@ export class PlayerManager {
       if (at) p.character.teleport(at.x, at.y);
       p.basket = [];
       p.stunned = p.immune = p.noPickup = 0;
+      p.effort = null;
       p.character.sprite.setAlpha(1);
     }
     this.version++;
@@ -260,6 +323,7 @@ export class PlayerManager {
   catchFox(player: LocalPlayer): FruitKind[] {
     const dropped = player.basket;
     player.basket = [];
+    player.effort = null;
     player.stunned = GUARD_TUNING.stunSeconds;
     player.immune = GUARD_TUNING.immuneSeconds;
     player.noPickup = GUARD_TUNING.noPickupSeconds;
