@@ -1,4 +1,4 @@
-/** How the wolf guards behave. Foxes run at 84 px/s. */
+/** How the wolf guards behave, at their hardest. Foxes run at 71 to 94 px/s, depending on their load. */
 export const GUARD_TUNING = {
   patrolSpeed: 47.9,
   /** Slower than a fox: running away in the open works… */
@@ -26,3 +26,20 @@ export const GUARD_TUNING = {
   noPickupSeconds: 1,
   repathSeconds: 0.3,
 } as const;
+
+/** What a difficulty changes: how fast guards are and how well they track foxes. */
+export type GuardAbility = Record<
+  'patrolSpeed' | 'chaseSpeed' | 'dashSpeed' | 'dashSeconds' | 'dashCooldown' | 'sightRange' | 'hearRange' | 'memorySeconds',
+  number
+>;
+
+export type Difficulty = 'easy' | 'normal' | 'hard';
+export const DIFFICULTIES: readonly Difficulty[] = ['easy', 'normal', 'hard'];
+
+export const GUARD_ABILITY: Record<Difficulty, GuardAbility> = {
+  /** Even a fully loaded fox leaves a dashing guard behind. */
+  easy: { patrolSpeed: 40, chaseSpeed: 50, dashSpeed: 60, dashSeconds: 0.8, dashCooldown: 8, sightRange: 105, hearRange: 26, memorySeconds: 1 },
+  /** A dash only keeps up with a fully loaded fox. */
+  normal: { patrolSpeed: 44, chaseSpeed: 59, dashSpeed: 71, dashSeconds: 1, dashCooldown: 6.5, sightRange: 130, hearRange: 32, memorySeconds: 1.7 },
+  hard: GUARD_TUNING,
+};

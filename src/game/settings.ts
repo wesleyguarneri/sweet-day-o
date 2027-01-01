@@ -1,8 +1,11 @@
 // Player preferences, remembered between visits.
 
+import { DIFFICULTIES, type Difficulty } from '../guards/guardTuning.ts';
+
 export interface Settings {
   guards: boolean;
   muted: boolean;
+  difficulty: Difficulty;
 }
 
 const KEY = 'sweet-day-o.settings';
@@ -10,9 +13,10 @@ const KEY = 'sweet-day-o.settings';
 export function loadSettings(): Settings {
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>;
-    return { guards: saved.guards !== false, muted: saved.muted === true };
+    const difficulty = DIFFICULTIES.find((d) => d === saved.difficulty) ?? 'normal';
+    return { guards: saved.guards !== false, muted: saved.muted === true, difficulty };
   } catch {
-    return { guards: true, muted: false }; // storage blocked or unreadable
+    return { guards: true, muted: false, difficulty: 'normal' }; // storage blocked or unreadable
   }
 }
 

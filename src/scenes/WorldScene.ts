@@ -318,7 +318,7 @@ export class WorldScene extends Phaser.Scene {
     this.sounds.play('start');
     this.showGreatTrees(this.players.players.length > 1);
     this.fruit.reset(this.online !== null && !this.online.room.isHost);
-    this.guards.deploy(guards);
+    this.guards.deploy(guards, this.settings.difficulty);
     this.cameraController.setTargets(this.players.players.filter((p) => !p.remote).map((p) => p.character));
     this.cameraController.snap();
     this.registry.set(HUD_REGISTRY_KEY, { players: this.players, round: this.round, guards } satisfies HudState);
@@ -349,7 +349,7 @@ export class WorldScene extends Phaser.Scene {
     this.registry.set(HUD_REGISTRY_KEY, null);
     this.cameraController.setTargets([]);
     this.players.clear();
-    this.guards.deploy(0);
+    this.guards.deploy(0, this.settings.difficulty);
     this.round.restart();
     this.showGreatTrees(true);
     this.fruit.reset();

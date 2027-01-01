@@ -36,7 +36,9 @@ npm run dev        # http://localhost:5173
   the first 5 seconds.
   A caught fox drops all its fruit on the ground, where any fox can pick it up again, and can't be
   caught again for 3.85 seconds. The guard stands still for 2.2 seconds after a catch. Guards can't see through hedges or buildings.
-- **Settings:** guards can be switched off. The choice is remembered in the browser.
+- **Settings:** guards can be switched off, and the difficulty can be Easy, Normal (the default) or
+  Hard. It changes how fast guards are, how far they see and how long they keep chasing. Online, the
+  host's choice counts. Choices are remembered in the browser.
 - **Sound:** the speaker button or the M key switches the sound effects off and on. This is remembered too.
 - **After a round:** play again with the same foxes, or go back to the menu.
 - **Shaking:** stand next to a fruit tree's trunk and press your shake button. The fox grabs the nearer

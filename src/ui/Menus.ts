@@ -4,6 +4,7 @@
 
 import { type Outcome, ROUND_SECONDS } from '../game/Round.ts';
 import type { Settings } from '../game/settings.ts';
+import { DIFFICULTIES } from '../guards/guardTuning.ts';
 import { isTouchDevice } from '../input/touchDevice.ts';
 import { CODE_LENGTH, MAX_MEMBERS } from '../online/relayProtocol.ts';
 import { PLAYER_COLORS } from '../players/playerColors.ts';
@@ -106,6 +107,17 @@ export class Menus {
       actions.settingsChanged(settings);
     };
     showGuards();
+
+    const showDifficulty = () => {
+      const d = settings.difficulty;
+      byId('difficulty-state').textContent = d[0].toUpperCase() + d.slice(1);
+    };
+    on('difficulty', () => {
+      settings.difficulty = DIFFICULTIES[(DIFFICULTIES.indexOf(settings.difficulty) + 1) % DIFFICULTIES.length];
+      showDifficulty();
+      actions.settingsChanged(settings);
+    });
+    showDifficulty();
   }
 
   show(screen: MenuScreen): void {

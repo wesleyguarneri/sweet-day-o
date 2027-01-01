@@ -5,7 +5,7 @@
 import type { CollisionWorld } from '../collision/CollisionWorld.ts';
 import type { Rect, Vec2 } from '../collision/geometry.ts';
 import { clearLine } from '../collision/sweep.ts';
-import { GUARD_TUNING as T } from './guardTuning.ts';
+import { GUARD_TUNING as T, type GuardAbility } from './guardTuning.ts';
 import type { NavGrid } from './NavGrid.ts';
 
 export type GuardState = 'hold' | 'patrol' | 'chase' | 'search' | 'gloat';
@@ -37,6 +37,7 @@ export class GuardBrain {
   /** Desired velocity (px/s). */
   velocity: Vec2 = { x: 0, y: 0 };
   private readonly world: GuardWorld;
+  private readonly ability: GuardAbility;
   private path: Vec2[] = [];
   private repathIn = 0;
   private unseenFor = 0;
@@ -47,8 +48,9 @@ export class GuardBrain {
   private stuckFor = 0;
   private previous: Vec2 | null = null;
 
-  constructor(world: GuardWorld) {
+  constructor(world: GuardWorld, ability: GuardAbility = T) {
     this.world = world;
+    this.ability = ability;
   }
 
   /** Called when this guard has just caught a fox. */
@@ -84,7 +86,7 @@ export class GuardBrain {
 
   private sees(at: Vec2, fox: Vec2): boolean {
     const d = Math.hypot(fox.x - at.x, fox.y - at.y);
-    return d <= T.hearRange || (d <= T.sightRange && clearLine(this.world.sight, EYE, at, fox, 4));
+    return d <= this.ability.hearRange || (d <= this.ability.sightRange && clearLine(this.world.sight, EYE, at, fox, 4));
   }
 
   private look(dt: number, at: Vec2, foxes: readonly FoxInfo[], othersTargets: readonly (number | null)[]): void {
@@ -111,7 +113,7 @@ export class GuardBrain {
     if (this.state !== 'chase') return;
     const target = foxes.find((f) => f.id === this.targetId);
     this.unseenFor += dt;
-    if (target && !target.immune && this.unseenFor < T.memorySeconds) {
+    if (target && !target.immune && this.unseenFor < this.ability.memorySeconds) {
       this.lastSeen = { x: target.x, y: target.y };
       return;
     }
@@ -129,10 +131,10 @@ export class GuardBrain {
     }
     const near = Math.hypot(target.x - at.x, target.y - at.y) < T.dashRange;
     if (near && this.unseenFor === 0 && this.dashReadyIn <= 0) {
-      this.dashFor = T.dashSeconds;
-      this.dashReadyIn = T.dashCooldown;
+      this.dashFor = this.ability.dashSeconds;
+      this.dashReadyIn = this.ability.dashCooldown;
     }
-    return this.dashFor > 0 ? T.dashSpeed : T.chaseSpeed;
+    return this.dashFor > 0 ? this.ability.dashSpeed : this.ability.chaseSpeed;
   }
 
   private wander(at: Vec2, foxes: readonly FoxInfo[]): number {
@@ -141,7 +143,7 @@ export class GuardBrain {
       const goal = this.pickPatrolPoint(at, foxes);
       this.path = (goal && this.world.nav.findPath(at, goal)) ?? [];
     }
-    return this.state === 'search' ? T.chaseSpeed : T.patrolSpeed;
+    return this.state === 'search' ? this.ability.chaseSpeed : this.ability.patrolSpeed;
   }
 
   /** Usually the tree nearest a random fox; sometimes any tree. */

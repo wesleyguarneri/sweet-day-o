@@ -1,4 +1,4 @@
-// The more fruit a fox carries, the slower it runs. Guards chase at 68.4 px/s
+// The more fruit a fox carries, the slower it runs. On Hard, guards chase at 68.4 px/s
 // and dash at 83.8; an ordinary fox runs at 84.
 
 export interface SpeedStage {

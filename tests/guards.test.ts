@@ -2,12 +2,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CharacterMotor } from '../src/characters/CharacterMotor.ts';
 import { PIP, WOLF_GUARD } from '../src/characters/characterDefs.ts';
+import { CollisionWorld } from '../src/collision/CollisionWorld.ts';
+import { carrySpeed } from '../src/game/carrySpeed.ts';
 import { clearLine } from '../src/collision/sweep.ts';
 import { GUARD_COUNT } from '../src/game/Round.ts';
 import { fruitOfTree } from '../src/fruit/fruitCatalog.ts';
 import { scatterSpots } from '../src/fruit/scatter.ts';
 import { type FoxInfo, GuardBrain, type GuardWorld } from '../src/guards/GuardBrain.ts';
-import { GUARD_TUNING } from '../src/guards/guardTuning.ts';
+import { DIFFICULTIES, type Difficulty, GUARD_ABILITY, GUARD_TUNING } from '../src/guards/guardTuning.ts';
 import { NavGrid } from '../src/guards/NavGrid.ts';
 import { objectDef } from '../src/world/objectCatalog.ts';
 import { MAPS, type MapId } from '../src/world/maps.ts';
@@ -29,8 +31,8 @@ for (const id of Object.keys(MAPS) as MapId[]) {
   const shared: GuardWorld = { nav, sight: buildSightWorld(map), patrolPoints: trunks, random: () => rng.next() };
   const DT = 1 / 60;
 
-  function makeGuard(x: number, y: number) {
-    const brain = new GuardBrain(shared);
+  function makeGuard(x: number, y: number, difficulty: Difficulty = 'hard') {
+    const brain = new GuardBrain(shared, GUARD_ABILITY[difficulty]);
     const motor = new CharacterMotor(world, WOLF_GUARD.motor, x, y);
     const top = WOLF_GUARD.motor.speed;
     return {
@@ -87,6 +89,21 @@ for (const id of Object.keys(MAPS) as MapId[]) {
     assert.ok(Math.abs(g.motor.x - x) < 2);
     for (let t = 0; t < 0.3; t += DT) g.step([fox(post.x - 40, post.y)]);
     assert.equal(g.brain.state, 'chase');
+  });
+
+  test(`${id}: every difficulty still catches a fox that stands still, sooner the harder it is`, () => {
+    const post = map.guardPosts[0];
+    const times = DIFFICULTIES.map((d) => {
+      const g = makeGuard(post.x, post.y, d);
+      const target = fox(post.x - 60, post.y);
+      let t = 0;
+      while (Math.hypot(g.motor.x - target.x, g.motor.y - target.y) > GUARD_TUNING.catchRadius && t < 5) {
+        g.step([target]);
+        t += DT;
+      }
+      return t;
+    });
+    assert.ok(times[0] < 5 && times[0] > times[1] && times[1] > times[2], times.join());
   });
 
   test(`${id}: two guards split up between two foxes`, () => {
@@ -164,3 +181,30 @@ for (const id of Object.keys(MAPS) as MapId[]) {
     assert.ok(open / total < 0.3, `${open}/${total} still open`);
   });
 }
+
+/** How far ahead (px) a fox carrying `carried` is after running 5 s from a guard 20 px behind it; 0 if caught. */
+function lead(difficulty: Difficulty, carried: number): number {
+  const world = new CollisionWorld({ x: 0, y: 0, w: 4000, h: 200 });
+  const nav = new NavGrid(world, PIP.motor.hitbox);
+  const brain = new GuardBrain({ nav, sight: world, patrolPoints: [], random: () => 0.5 }, GUARD_ABILITY[difficulty]);
+  const guard = new CharacterMotor(world, WOLF_GUARD.motor, 100, 100);
+  const runner = new CharacterMotor(world, PIP.motor, 120, 100);
+  runner.speedScale = carrySpeed(carried);
+  const top = WOLF_GUARD.motor.speed;
+  for (let t = 0; t < 5; t += 1 / 60) {
+    brain.update(1 / 60, guard, [{ id: 0, x: runner.x, y: runner.y, immune: false }], []);
+    guard.step(brain.velocity.x / top, brain.velocity.y / top, 1 / 60);
+    runner.step(1, 0, 1 / 60);
+    if (Math.hypot(guard.x - runner.x, guard.y - runner.y) <= GUARD_TUNING.catchRadius) return 0;
+  }
+  return Math.hypot(guard.x - runner.x, guard.y - runner.y);
+}
+
+test('the easier the setting, the further a running fox gets from a guard, whatever it carries', () => {
+  for (const carried of [0, 10, 20, 30]) {
+    const [easy, normal, hard] = DIFFICULTIES.map((d) => lead(d, carried));
+    console.log(`lead with ${carried} fruit: easy ${easy.toFixed(0)}, normal ${normal.toFixed(0)}, hard ${hard.toFixed(0)}`);
+    assert.ok(easy > normal + 15 && normal > hard + 15, `${carried}: ${easy}, ${normal}, ${hard}`);
+    assert.ok(normal > 40, 'on Normal a fox that keeps running gets clear');
+  }
+});

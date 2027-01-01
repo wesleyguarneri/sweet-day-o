@@ -12,7 +12,7 @@ import { DEPTH } from '../config/gameConfig.ts';
 import { type GuardRow, unpackPose } from '../online/gameProtocol.ts';
 import { RemoteMover } from '../online/RemoteMover.ts';
 import { type FoxInfo, GuardBrain, type GuardWorld } from './GuardBrain.ts';
-import { GUARD_TUNING } from './guardTuning.ts';
+import { type Difficulty, GUARD_ABILITY, GUARD_TUNING } from './guardTuning.ts';
 
 interface Guard {
   readonly character: Character;
@@ -41,7 +41,7 @@ export class GuardSquad {
   }
 
   /** Put `count` fresh guards at their posts (0 removes them all). */
-  deploy(count: number): void {
+  deploy(count: number, difficulty: Difficulty): void {
     for (const g of this.guards) {
       g.character.destroy();
       g.alert.destroy();
@@ -49,7 +49,7 @@ export class GuardSquad {
     this.guards.length = 0;
     for (const post of this.posts.slice(0, count)) {
       const character = new Character(this.scene, WOLF_GUARD, this.collision, post.x, post.y);
-      const brain = new GuardBrain(this.world);
+      const brain = new GuardBrain(this.world, GUARD_ABILITY[difficulty]);
       const top = WOLF_GUARD.motor.speed;
       character.setMovementSource({ getMovement: () => ({ x: brain.velocity.x / top, y: brain.velocity.y / top }) });
       const alert = this.scene.add.image(0, 0, ASSET_KEYS.objects, 'alert').setOrigin(0.5, 1).setDepth(DEPTH.tags).setVisible(false);
