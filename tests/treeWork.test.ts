@@ -21,7 +21,7 @@ function scene(great: boolean, foxes: [number, number][]) {
   const fruit = {
     trees: [tree],
     treeInReach: (p: { x: number; y: number }) => (Math.hypot(p.x - 200, p.y - 197) <= 32 ? tree : null),
-    shake: () => state.shake(Math.random, great ? 10 : 2).length,
+    shake: () => state.shake(Math.random).length,
     strain: () => void strained++,
   } as unknown as FruitSystem;
   const players = foxes.map(([x, y], index) => ({
@@ -42,14 +42,24 @@ function scene(great: boolean, foxes: [number, number][]) {
   return { work: new TreeWork(world, box, fruit, manager), state, players, strained: () => strained };
 }
 
-test('one fox shakes an ordinary tree from either side, two fruit at a time', () => {
+test('one fox shakes an ordinary tree from either side, and everything falls', () => {
   for (const x of [180, 220]) {
     const s = scene(false, [[x, 200]]);
     assert.equal(s.work.actionFor(s.players[0]), 'shake');
     s.work.press(s.players[0], true);
-    assert.equal(s.state.hangingCount, 3);
+    assert.equal(s.state.hangingCount, 0);
     assert.equal(s.players[0].character.x, x < 200 ? 187 : 213);
     assert.equal(s.players[0].effort?.kind, 'shake');
+  }
+});
+
+test('a tree without fruit cannot be shaken', () => {
+  for (const great of [false, true]) {
+    const s = scene(great, [[180, 200]]);
+    s.state.fill(0, Math.random);
+    assert.equal(s.work.actionFor(s.players[0]), null);
+    s.work.press(s.players[0], true);
+    assert.equal(s.players[0].effort, null);
   }
 });
 

@@ -76,8 +76,6 @@ export function rollFruitCount(roll: number): number {
 }
 
 export const FRUIT_TUNING = {
-  /** Fruit that falls per shake (fewer if the tree has less). */
-  dropsPerShake: 2,
   /** Seconds before the same tree can be shaken again. */
   shakeCooldown: 0.6,
   /** Max distance (px) from a player's feet to a trunk centre to shake it. */
@@ -98,5 +96,5 @@ export const FRUIT_TUNING = {
   /** Seconds a falling fruit takes to reach the ground. */
   fallTime: 0.42,
   /** Safety cap on fruit lying on the ground at once. */
-  maxGroundFruit: 80,
+  maxGroundFruit: 300,
 } as const;

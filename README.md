@@ -40,7 +40,7 @@ npm run dev        # http://localhost:5173
 - **Sound:** the speaker button or the M key switches the sound effects off and on. This is remembered too.
 - **After a round:** play again with the same foxes, or go back to the menu.
 - **Shaking:** stand next to a fruit tree's trunk and press your shake button. The fox grabs the nearer
-  side of the trunk and up to 2 fruit fall. The same tree can be shaken again after 0.6 s.
+  side of the trunk and all its fruit falls. Trees without fruit can't be shaken.
 - **Great trees:** four huge trees bear 8 to 10 fruit each, but need two foxes, one on each side. The
   first to press struggles and calls for help until the second presses on the other side; then all the
   fruit falls at once. Walking away lets go. They only appear with two or more foxes.

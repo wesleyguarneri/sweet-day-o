@@ -50,6 +50,7 @@ export class TouchControls implements PlayerControls {
     });
     // A long press must not open the phone's own menu.
     this.root.addEventListener('contextmenu', (e) => e.preventDefault());
+    this.blockZoom();
     window.addEventListener('blur', () => this.releaseStick());
     window.addEventListener('resize', () => this.releaseStick());
     onTouchDeviceChange(() => this.refresh());
@@ -96,6 +97,26 @@ export class TouchControls implements PlayerControls {
 
   isConnected(): boolean {
     return isTouchDevice();
+  }
+
+  /**
+   * Phones zoom into the page on quick double taps, and when two fingers move
+   * at once (stick and button). During a round neither is ever wanted. CSS
+   * touch-action alone doesn't stop this on iPhones.
+   */
+  private blockZoom(): void {
+    const block = (e: Event) => {
+      if (this.root.hidden || !e.cancelable) return;
+      // Other buttons, such as the sound switch, still need their taps.
+      const button = e.target instanceof Element && e.target.closest('button');
+      const pinching = e instanceof TouchEvent && e.touches.length > 1;
+      if (button && !this.root.contains(button) && !pinching) return;
+      e.preventDefault();
+    };
+    // `gesture…` events only exist on iPhones and iPads.
+    for (const type of ['touchstart', 'touchmove', 'touchend', 'dblclick', 'gesturestart', 'gesturechange']) {
+      document.addEventListener(type, block, { passive: false });
+    }
   }
 
   private refresh(): void {

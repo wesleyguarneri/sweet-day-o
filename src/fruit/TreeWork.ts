@@ -35,7 +35,7 @@ export class TreeWork {
   /** The button was pressed away from any fruit. On a guest's computer only the fox reacts; the host drops the fruit. */
   press(p: LocalPlayer, host: boolean): void {
     const tree = p.effort ? null : this.fruit.treeInReach(p.character);
-    if (!tree || !tree.state.canShake || (tree.great && !tree.state.hangingCount)) return;
+    if (!tree || !tree.state.canShake || !tree.state.hangingCount) return;
     const side = this.sideFor(p, tree);
     if (tree.great && side === null) return;
     const at = side === null ? null : sideSpot(tree, side);

@@ -28,18 +28,16 @@ test('a great tree has room for its ten fruit', () => {
   spots.forEach((a, i) => spots.slice(i + 1).forEach((b) => assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 12)));
 });
 
-test('shaking drops two fruit, respects cooldown and maxDrops', () => {
-  const t = new FruitTreeState(8);
+test('one shake drops everything, respects cooldown and maxDrops', () => {
+  const t = new FruitTreeState(5);
   const r = rnd();
-  const first = t.shake(r);
-  assert.equal(first.length, FRUIT_TUNING.dropsPerShake);
-  assert.equal(new Set(first).size, first.length, 'distinct spots');
-  assert.equal(t.hangingCount, 6);
+  const first = t.shake(r, 2);
+  assert.equal(first.length, 2, 'maxDrops caps the drop');
+  assert.equal(new Set(first).size, 2, 'distinct spots');
   assert.deepEqual(t.shake(r), [], 'cooldown');
   t.update(FRUIT_TUNING.shakeCooldown);
-  assert.equal(t.shake(r, 1).length, 1, 'maxDrops caps the drop');
-  t.update(FRUIT_TUNING.shakeCooldown);
-  assert.equal(t.shake(r, 0).length, 0);
+  assert.equal(t.shake(r).length, 3);
+  assert.equal(t.hangingCount, 0);
 });
 
 test('a bare tree drops nothing; fruit regrows after 30 seconds', () => {
@@ -83,8 +81,6 @@ test('a filled tree has that many fruit in varying spots, can be shaken at once,
     assert.equal(t.hangingCount, 3);
     assert.ok(t.canShake);
     t.spots.forEach((s, i) => s.hanging && used.add(i));
-    t.shake(r);
-    t.update(FRUIT_TUNING.shakeCooldown);
     t.shake(r);
     assert.equal(t.hangingCount, 0);
     t.update(FRUIT_TUNING.regrowSeconds);

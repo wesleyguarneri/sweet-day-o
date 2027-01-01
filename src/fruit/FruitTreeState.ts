@@ -30,11 +30,11 @@ export class FruitTreeState {
   }
 
   /**
-   * Shake the tree. Returns the indices of the spots whose fruit falls (empty
+   * Shake the tree: everything on it falls. Returns the indices of the spots whose fruit falls (empty
    * array if on cooldown or bare). `maxDrops` lets the caller cap the drop
    * count (e.g. when the ground is full).
    */
-  shake(random: RandomFn, maxDrops: number = FRUIT_TUNING.dropsPerShake): number[] {
+  shake(random: RandomFn, maxDrops = Infinity): number[] {
     if (!this.canShake) return [];
     this.cooldown = FRUIT_TUNING.shakeCooldown;
     const hanging = this.spots.map((s, i) => (s.hanging ? i : -1)).filter((i) => i >= 0);

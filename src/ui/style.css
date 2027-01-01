@@ -167,6 +167,7 @@ body {
 
 /* Under the corner logo, above menus and the game alike. */
 #sound {
+  touch-action: manipulation;
   position: fixed;
   z-index: 1;
   top: 92px;
@@ -350,6 +351,8 @@ body:not(.touch) .touch-only,
 
 .touch {
   touch-action: manipulation; /* no double-tap zoom */
+  user-select: none; /* a long press must not select text or open the magnifier */
+  -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
 

@@ -193,30 +193,33 @@ export class FruitSystem {
   }
 
   /**
-   * Shake a tree: a couple of fruit fall, or everything on a great tree.
+   * Shake a tree: everything on it falls. A bare tree doesn't react.
    * `characters` are everyone's positions: fruit lands away from them so it
    * can be seen on the ground. Returns how many fruit fell.
    */
   shake(tree: FruitTree, characters: readonly Vec2[]): number {
-    if (!tree.state.canShake) return 0;
+    if (!tree.state.canShake || !tree.state.hangingCount) return 0;
     const room = FRUIT_TUNING.maxGroundFruit - this.ground.length - this.falling.size;
     // Only take fruit off the tree if it has somewhere to land.
     const landings: Vec2[] = [];
     const taken = this.ground.map((g) => ({ x: g.x, y: g.y }));
-    for (let k = 0; k < Math.min(tree.great ? tree.state.hangingCount : FRUIT_TUNING.dropsPerShake, Math.max(0, room)); k++) {
-      const spot = findLandingSpot(
+    const find = (occupied: readonly Vec2[]) =>
+      findLandingSpot(
         this.world,
         this.standBox,
         tree.trunk.x,
         tree.trunk.y,
         this.random,
-        [...taken, ...landings],
+        occupied,
         characters,
         FRUIT_TUNING.landingClearance,
-        tree.great ? 60 : undefined,
+        60,
         tree.great ? FRUIT_TUNING.greatLandingMin : undefined,
         tree.great ? FRUIT_TUNING.greatLandingMax : undefined,
       );
+    for (let k = 0; k < Math.min(tree.state.hangingCount, Math.max(0, room)); k++) {
+      // On crowded ground, fruit may land on top of other fruit.
+      const spot = find([...taken, ...landings]) ?? find([]);
       if (spot) landings.push(spot);
     }
     const dropped = tree.state.shake(this.random, landings.length);
