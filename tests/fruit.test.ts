@@ -93,7 +93,7 @@ for (const id of Object.keys(MAPS) as MapId[]) {
   const trees = map.objects.filter((o) => fruitOfTree(o.kind));
 
   test(`${id}: the map has the right number of fruit trees, with every kind among them`, () => {
-    assert.equal(trees.length, id === 'orchard' ? 15 : 12);
+    assert.equal(trees.length, id === 'orchard' ? 15 : 13);
     const kinds = new Set(trees.map((t) => fruitOfTree(t.kind)));
     assert.deepEqual([...kinds].sort(), ['apple', 'cherry', 'orange', 'peach', 'pear']);
   });

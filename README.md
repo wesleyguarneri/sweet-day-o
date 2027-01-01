@@ -41,7 +41,7 @@ npm run dev        # http://localhost:5173
   The same tree can be shaken again after 0.6 s.
 - **Collecting:** stand over fruit on the ground and press the same button. Each press picks up one
   fruit, so tap quickly to clear a pile. The panels in the top-right show each player's count.
-- **Regrowth:** picked spots regrow fruit after 30 s. The map has 12 fruit trees: apple, cherry,
+- **Regrowth:** picked spots regrow fruit after 30 s. The map has 13 fruit trees: apple, cherry,
   orange, peach and pear, with 3 fruit (60% of trees), 4 (30%) or 5 (10%),
   rolled again every round.
 - **Shared screen:** everyone stays on one screen. The camera zooms out in whole-number steps (down

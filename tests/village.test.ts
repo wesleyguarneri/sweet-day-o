@@ -15,7 +15,7 @@ const blocked = (x: number, y: number) => world.isBlocked({ x: x + hb.x, y: y + 
 const count = (test: (kind: string) => boolean) => map.objects.filter((o) => test(o.kind)).length;
 
 test('everything on the sketch is there', () => {
-  assert.equal(map.objects.filter((o) => fruitOfTree(o.kind)).length, 12);
+  assert.equal(map.objects.filter((o) => fruitOfTree(o.kind)).length, 13);
   assert.equal(count((k) => k.startsWith('cottage')), 24);
   assert.ok(count((k) => k.startsWith('hedge_')) > 150);
   assert.ok(count((k) => k.startsWith('tree_')) > 250, 'woods');

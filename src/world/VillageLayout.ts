@@ -190,7 +190,7 @@ function placeFences(b: MapBuilder): void {
   b.commitFences();
 }
 
-/** Every F on the sketch. */
+/** Every F on the sketch, plus one extra. */
 const FRUIT_TREES: [ObjectKind, number, number][] = [
   ['tree_apple', 6.5, 9], // top-left corner
   ['tree_apple', 10, 26.4], // left of the branch road
@@ -204,6 +204,7 @@ const FRUIT_TREES: [ObjectKind, number, number][] = [
   ['tree_orange', 81.5, 45.8], // between the arm and the foot
   ['tree_peach', 99.5, 55.5], // fenced yard
   ['tree_cherry', 65, 64], // south copse
+  ['tree_pear', 77.5, 28.8], // yard above the east road (not on the sketch)
 ];
 
 function placeFruitTrees(b: MapBuilder): void {
