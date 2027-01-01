@@ -33,7 +33,7 @@ test('shaking drops two fruit, respects cooldown and maxDrops', () => {
   assert.equal(t.shake(r, 0).length, 0);
 });
 
-test('a bare tree drops nothing; fruit regrows after 60 seconds', () => {
+test('a bare tree drops nothing; fruit regrows after 30 seconds', () => {
   const t = new FruitTreeState(4);
   const r = rnd();
   for (let i = 0; i < 4; i++) {
@@ -42,7 +42,7 @@ test('a bare tree drops nothing; fruit regrows after 60 seconds', () => {
   }
   assert.equal(t.hangingCount, 0);
   assert.deepEqual(t.shake(r), []);
-  assert.equal(FRUIT_TUNING.regrowSeconds, 60);
+  assert.equal(FRUIT_TUNING.regrowSeconds, 30);
   // Just before the first fruit is due.
   t.update(FRUIT_TUNING.regrowSeconds - FRUIT_TUNING.shakeCooldown * 5 - 0.1);
   assert.equal(t.hangingCount, 0, 'nothing regrows early');

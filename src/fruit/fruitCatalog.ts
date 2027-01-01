@@ -64,7 +64,7 @@ export const FRUIT_TUNING = {
   /** Max distance (px) from a player's feet to a trunk centre to shake it. */
   shakeReach: 26,
   /** Seconds for an empty spot to grow a new fruit. */
-  regrowSeconds: 60,
+  regrowSeconds: 30,
   /** A player collects ground fruit within this distance (px) of their feet. */
   pickupRadius: 10,
   /** Fruit avoids landing this close (px) to any character (pickupRadius + 4). */
