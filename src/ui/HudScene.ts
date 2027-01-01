@@ -83,7 +83,7 @@ export class HudScene extends Phaser.Scene {
       this.root.add(g);
       // Tag (13x11, drawn without its pointer area clipped).
       this.root.add(this.add.image(x + 4, y + 1, ASSET_KEYS.objects, `tag_${p.index + 1}`).setOrigin(0, 0));
-      this.root.add(this.add.image(x + 4 + 13 + 2, y + 3, ASSET_KEYS.objects, 'fruit_apple').setOrigin(0, 0));
+      this.root.add(this.add.image(x + 4 + 13 + 2, y + 3, ASSET_KEYS.objects, 'fruit_icon').setOrigin(0, 0));
       this.drawText(digits, x + 4 + 13 + 2 + 8 + 1, y + 3);
     });
   }
@@ -112,7 +112,7 @@ export class HudScene extends Phaser.Scene {
     }
     this.root.add(g);
     this.drawText(clock, x + 4, y + 3, round.secondsLeft <= HURRY_SECONDS ? 0xff6a5e : 0xffffff);
-    this.root.add(this.add.image(x + 4 + clockW, y + 3, ASSET_KEYS.objects, 'fruit_apple').setOrigin(0, 0));
+    this.root.add(this.add.image(x + 4 + clockW, y + 3, ASSET_KEYS.objects, 'fruit_icon').setOrigin(0, 0));
     this.drawText(text, x + 14 + clockW, y + 3);
 
     // Guards still at their post: count down to when they set off.

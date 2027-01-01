@@ -1720,9 +1720,109 @@
     "h": 12
    }
   },
-  "tag_1": {
+  "fruit_apple": {
    "frame": {
     "x": 110,
+    "y": 162,
+    "w": 12,
+    "h": 12
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 12
+   },
+   "sourceSize": {
+    "w": 12,
+    "h": 12
+   }
+  },
+  "fruit_orange": {
+   "frame": {
+    "x": 124,
+    "y": 162,
+    "w": 12,
+    "h": 12
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 12
+   },
+   "sourceSize": {
+    "w": 12,
+    "h": 12
+   }
+  },
+  "fruit_pear": {
+   "frame": {
+    "x": 138,
+    "y": 162,
+    "w": 12,
+    "h": 12
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 12
+   },
+   "sourceSize": {
+    "w": 12,
+    "h": 12
+   }
+  },
+  "fruit_cherry": {
+   "frame": {
+    "x": 152,
+    "y": 162,
+    "w": 12,
+    "h": 12
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 12
+   },
+   "sourceSize": {
+    "w": 12,
+    "h": 12
+   }
+  },
+  "fruit_peach": {
+   "frame": {
+    "x": 166,
+    "y": 162,
+    "w": 12,
+    "h": 12
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 12,
+    "h": 12
+   },
+   "sourceSize": {
+    "w": 12,
+    "h": 12
+   }
+  },
+  "tag_1": {
+   "frame": {
+    "x": 180,
     "y": 162,
     "w": 13,
     "h": 11
@@ -1742,7 +1842,7 @@
   },
   "tag_2": {
    "frame": {
-    "x": 125,
+    "x": 195,
     "y": 162,
     "w": 13,
     "h": 11
@@ -1762,7 +1862,7 @@
   },
   "tag_3": {
    "frame": {
-    "x": 140,
+    "x": 210,
     "y": 162,
     "w": 13,
     "h": 11
@@ -1782,7 +1882,7 @@
   },
   "tag_4": {
    "frame": {
-    "x": 155,
+    "x": 225,
     "y": 162,
     "w": 13,
     "h": 11
@@ -1802,7 +1902,7 @@
   },
   "tag_5": {
    "frame": {
-    "x": 170,
+    "x": 240,
     "y": 162,
     "w": 13,
     "h": 11
@@ -1822,7 +1922,7 @@
   },
   "guard_icon": {
    "frame": {
-    "x": 185,
+    "x": 255,
     "y": 162,
     "w": 9,
     "h": 9
@@ -1842,7 +1942,7 @@
   },
   "alert": {
    "frame": {
-    "x": 196,
+    "x": 266,
     "y": 162,
     "w": 5,
     "h": 9
@@ -1860,147 +1960,7 @@
     "h": 9
    }
   },
-  "fruit_apple": {
-   "frame": {
-    "x": 203,
-    "y": 162,
-    "w": 8,
-    "h": 8
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 8,
-    "h": 8
-   },
-   "sourceSize": {
-    "w": 8,
-    "h": 8
-   }
-  },
-  "fruit_orange": {
-   "frame": {
-    "x": 213,
-    "y": 162,
-    "w": 8,
-    "h": 8
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 8,
-    "h": 8
-   },
-   "sourceSize": {
-    "w": 8,
-    "h": 8
-   }
-  },
-  "fruit_pear": {
-   "frame": {
-    "x": 223,
-    "y": 162,
-    "w": 8,
-    "h": 8
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 8,
-    "h": 8
-   },
-   "sourceSize": {
-    "w": 8,
-    "h": 8
-   }
-  },
-  "fruit_cherry": {
-   "frame": {
-    "x": 233,
-    "y": 162,
-    "w": 8,
-    "h": 8
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 8,
-    "h": 8
-   },
-   "sourceSize": {
-    "w": 8,
-    "h": 8
-   }
-  },
-  "fruit_peach": {
-   "frame": {
-    "x": 243,
-    "y": 162,
-    "w": 8,
-    "h": 8
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 8,
-    "h": 8
-   },
-   "sourceSize": {
-    "w": 8,
-    "h": 8
-   }
-  },
-  "butterfly_white_0": {
-   "frame": {
-    "x": 253,
-    "y": 162,
-    "w": 8,
-    "h": 8
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 8,
-    "h": 8
-   },
-   "sourceSize": {
-    "w": 8,
-    "h": 8
-   }
-  },
-  "butterfly_white_1": {
-   "frame": {
-    "x": 263,
-    "y": 162,
-    "w": 8,
-    "h": 8
-   },
-   "rotated": false,
-   "trimmed": false,
-   "spriteSourceSize": {
-    "x": 0,
-    "y": 0,
-    "w": 8,
-    "h": 8
-   },
-   "sourceSize": {
-    "w": 8,
-    "h": 8
-   }
-  },
-  "butterfly_yellow_0": {
+  "fruit_icon": {
    "frame": {
     "x": 273,
     "y": 162,
@@ -2020,7 +1980,7 @@
     "h": 8
    }
   },
-  "butterfly_yellow_1": {
+  "butterfly_white_0": {
    "frame": {
     "x": 283,
     "y": 162,
@@ -2040,7 +2000,7 @@
     "h": 8
    }
   },
-  "butterfly_pink_0": {
+  "butterfly_white_1": {
    "frame": {
     "x": 293,
     "y": 162,
@@ -2060,7 +2020,7 @@
     "h": 8
    }
   },
-  "butterfly_pink_1": {
+  "butterfly_yellow_0": {
    "frame": {
     "x": 303,
     "y": 162,
@@ -2080,9 +2040,69 @@
     "h": 8
    }
   },
-  "digit_0": {
+  "butterfly_yellow_1": {
    "frame": {
     "x": 313,
+    "y": 162,
+    "w": 8,
+    "h": 8
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 8,
+    "h": 8
+   },
+   "sourceSize": {
+    "w": 8,
+    "h": 8
+   }
+  },
+  "butterfly_pink_0": {
+   "frame": {
+    "x": 323,
+    "y": 162,
+    "w": 8,
+    "h": 8
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 8,
+    "h": 8
+   },
+   "sourceSize": {
+    "w": 8,
+    "h": 8
+   }
+  },
+  "butterfly_pink_1": {
+   "frame": {
+    "x": 333,
+    "y": 162,
+    "w": 8,
+    "h": 8
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 8,
+    "h": 8
+   },
+   "sourceSize": {
+    "w": 8,
+    "h": 8
+   }
+  },
+  "digit_0": {
+   "frame": {
+    "x": 343,
     "y": 162,
     "w": 5,
     "h": 7
@@ -2102,7 +2122,7 @@
   },
   "digit_1": {
    "frame": {
-    "x": 320,
+    "x": 350,
     "y": 162,
     "w": 5,
     "h": 7
@@ -2122,7 +2142,7 @@
   },
   "digit_2": {
    "frame": {
-    "x": 327,
+    "x": 357,
     "y": 162,
     "w": 5,
     "h": 7
@@ -2142,7 +2162,7 @@
   },
   "digit_3": {
    "frame": {
-    "x": 334,
+    "x": 364,
     "y": 162,
     "w": 5,
     "h": 7
@@ -2162,7 +2182,7 @@
   },
   "digit_4": {
    "frame": {
-    "x": 341,
+    "x": 371,
     "y": 162,
     "w": 5,
     "h": 7
@@ -2182,7 +2202,7 @@
   },
   "digit_5": {
    "frame": {
-    "x": 348,
+    "x": 378,
     "y": 162,
     "w": 5,
     "h": 7
@@ -2202,7 +2222,7 @@
   },
   "digit_6": {
    "frame": {
-    "x": 355,
+    "x": 385,
     "y": 162,
     "w": 5,
     "h": 7
@@ -2222,7 +2242,7 @@
   },
   "digit_7": {
    "frame": {
-    "x": 362,
+    "x": 392,
     "y": 162,
     "w": 5,
     "h": 7
@@ -2242,7 +2262,7 @@
   },
   "digit_8": {
    "frame": {
-    "x": 369,
+    "x": 399,
     "y": 162,
     "w": 5,
     "h": 7
@@ -2262,7 +2282,7 @@
   },
   "digit_9": {
    "frame": {
-    "x": 376,
+    "x": 406,
     "y": 162,
     "w": 5,
     "h": 7
@@ -2282,7 +2302,7 @@
   },
   "digit_slash": {
    "frame": {
-    "x": 383,
+    "x": 413,
     "y": 162,
     "w": 5,
     "h": 7
@@ -2302,7 +2322,7 @@
   },
   "digit_colon": {
    "frame": {
-    "x": 390,
+    "x": 420,
     "y": 162,
     "w": 5,
     "h": 7
@@ -2322,9 +2342,9 @@
   },
   "fruit_shadow": {
    "frame": {
-    "x": 397,
+    "x": 427,
     "y": 162,
-    "w": 8,
+    "w": 12,
     "h": 4
    },
    "rotated": false,
@@ -2332,11 +2352,11 @@
    "spriteSourceSize": {
     "x": 0,
     "y": 0,
-    "w": 8,
+    "w": 12,
     "h": 4
    },
    "sourceSize": {
-    "w": 8,
+    "w": 12,
     "h": 4
    }
   }

@@ -36,11 +36,11 @@ export const PINE = ['#163f33', '#1f5a3e', '#2c744a', '#3f8f55', '#5aab66'];
 export const BUSH = ['#24603a', '#337d40', '#48994a', '#66b555', '#8fd06a'];
 
 export const FRUIT = {
-  apple: ['#8f1d2c', '#c9303c', '#ec5a55', '#ffb0a0'],
-  orange: ['#a4501a', '#e07a22', '#f8a640', '#ffe0a0'],
-  pear: ['#6a7a20', '#a8b832', '#d2df5a', '#f4f8b0'],
-  cherry: ['#5e0f26', '#a01838', '#d63a56', '#ffb4c0'],
-  peach: ['#b0543e', '#ec8a68', '#f9b48c', '#ffe4cc'],
+  apple: ['#961a28', '#dc2f38', '#f4625a', '#ffc4b4'],
+  orange: ['#b85a10', '#f58a1c', '#ffae3c', '#ffe6a8'],
+  pear: ['#8f8a1a', '#d0cc34', '#ebe862', '#fdfcc4'],
+  cherry: ['#5a0a28', '#a8123e', '#d83a64', '#ffc0d0'],
+  peach: ['#c0506a', '#f4868c', '#ffbe94', '#ffeed6'],
   berry: ['#3a2060', '#5a3a9a', '#8a6ad0', '#d0c0ff'],
 };
 

@@ -36,7 +36,7 @@ export function findLandingSpot(
     const py = Math.round(y + Math.sin(angle) * dist * 0.75);
     const box = { x: px + standBox.x, y: py + standBox.y, w: standBox.w, h: standBox.h };
     if (world.isBlocked(box)) continue;
-    if (taken.some((t) => Math.abs(t.x - px) < 5 && Math.abs(t.y - py) < 4)) continue;
+    if (taken.some((t) => Math.abs(t.x - px) < 9 && Math.abs(t.y - py) < 6)) continue;
     if (avoid.some((a) => Math.hypot(a.x - px, a.y - py) < avoidRadius)) {
       fallback ??= { x: px, y: py };
       continue;

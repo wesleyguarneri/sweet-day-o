@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FruitTreeState } from '../src/fruit/FruitTreeState.ts';
-import { FRUIT_TUNING, fruitOfTree, fruitSpots } from '../src/fruit/fruitCatalog.ts';
+import { FRUIT_COUNT_ODDS, FRUIT_PER_TREE, FRUIT_TUNING, fruitOfTree, fruitSpots, rollFruitCount } from '../src/fruit/fruitCatalog.ts';
 import { findLandingSpot } from '../src/fruit/landing.ts';
 import { Rng } from '../src/world/rng.ts';
 import { buildOrchardMap } from '../src/world/OrchardLayout.ts';
@@ -11,10 +11,12 @@ import { objectDef } from '../src/world/objectCatalog.ts';
 
 const rnd = () => { const r = new Rng(42); return () => r.next(); };
 
-test('fruit spots: 8 per tree, 4 on cherry trees; all inside the canopy above the trunk', () => {
-  assert.equal(fruitSpots('apple').length, 8);
-  assert.equal(fruitSpots('cherry').length, 4);
-  for (const s of fruitSpots('apple')) assert.ok(s.y < -10 && Math.abs(s.x) <= 12);
+test('every tree has room for five fruit, in the canopy and not covering each other', () => {
+  const spots = fruitSpots();
+  assert.equal(FRUIT_PER_TREE, 5);
+  assert.equal(spots.length, 5);
+  for (const s of spots) assert.ok(s.y < -10 && Math.abs(s.x) <= 12);
+  spots.forEach((a, i) => spots.slice(i + 1).forEach((b) => assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 9)));
 });
 
 test('shaking drops two fruit, respects cooldown and maxDrops', () => {
@@ -50,12 +52,38 @@ test('a bare tree drops nothing; fruit regrows after 60 seconds', () => {
   assert.equal(t.hangingCount, 4);
 });
 
-test('refill makes a tree full and shakeable at once', () => {
-  const t = new FruitTreeState(8);
-  const dropped = t.shake(rnd());
-  assert.deepEqual(t.refill().sort(), [...dropped].sort());
-  assert.equal(t.hangingCount, 8);
-  assert.ok(t.canShake);
+test('trees bear 3 fruit commonly, 4 uncommonly and 5 rarely', () => {
+  assert.ok(Math.abs(FRUIT_COUNT_ODDS.reduce((n, o) => n + o.chance, 0) - 1) < 1e-9);
+  const r = rnd();
+  const seen: Record<number, number> = {};
+  for (let i = 0; i < 10_000; i++) {
+    const n = rollFruitCount(r());
+    seen[n] = (seen[n] ?? 0) + 1;
+  }
+  assert.deepEqual(Object.keys(seen), ['3', '4', '5']);
+  assert.ok(Math.abs(seen[3] - 6000) < 300 && Math.abs(seen[4] - 3000) < 300 && Math.abs(seen[5] - 1000) < 200, JSON.stringify(seen));
+  assert.equal(rollFruitCount(0.9999999), 5);
+});
+
+test('a filled tree has that many fruit in varying spots, can be shaken at once, and regrows no more', () => {
+  const t = new FruitTreeState(FRUIT_PER_TREE);
+  const r = rnd();
+  const used = new Set<number>();
+  for (let round = 0; round < 40; round++) {
+    t.fill(3, r);
+    assert.equal(t.hangingCount, 3);
+    assert.ok(t.canShake);
+    t.spots.forEach((s, i) => s.hanging && used.add(i));
+    t.shake(r);
+    t.update(FRUIT_TUNING.shakeCooldown);
+    t.shake(r);
+    assert.equal(t.hangingCount, 0);
+    t.update(FRUIT_TUNING.regrowSeconds);
+    assert.equal(t.hangingCount, 3);
+  }
+  assert.equal(used.size, FRUIT_PER_TREE);
+  t.fill(0, r);
+  assert.equal(t.update(FRUIT_TUNING.regrowSeconds * 2).length, 0);
 });
 
 const map = buildOrchardMap();

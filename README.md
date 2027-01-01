@@ -40,7 +40,9 @@ npm run dev        # http://localhost:5173
   The same tree can be shaken again after 0.6 s.
 - **Collecting:** walk over fruit on the ground. If several players are close, the nearest one gets
   it. The panels in the top-right show each player's count.
-- **Regrowth:** picked spots regrow fruit after 60 s. The map has 15 fruit trees.
+- **Regrowth:** picked spots regrow fruit after 60 s. The map has 15 fruit trees, three each of apple, cherry,
+  orange, peach and pear, with 3 fruit (60% of trees), 4 (30%) or 5 (10%),
+  rolled again every round.
 - **Shared screen:** everyone stays on one screen. The camera zooms out in whole-number steps (down
   to half the normal zoom) to keep the group in view. Players can't spread further apart than that
   view allows. Players pass through each other.

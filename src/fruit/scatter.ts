@@ -24,7 +24,7 @@ export function scatterSpots(
       const p = { x: Math.round(from.x + Math.cos(angle) * r), y: Math.round(from.y + Math.sin(angle) * r * 0.8) };
       if (!clearLine(world, standBox, from, p)) continue;
       pick = p;
-      if (!spots.some((s) => Math.abs(s.x - p.x) < 5 && Math.abs(s.y - p.y) < 4)) break;
+      if (!spots.some((s) => Math.abs(s.x - p.x) < 9 && Math.abs(s.y - p.y) < 6)) break;
     }
     spots.push(pick ?? { x: Math.round(from.x), y: Math.round(from.y) });
   }

@@ -6,6 +6,8 @@ import { FRUIT_TUNING } from './fruitCatalog.ts';
 export type RandomFn = () => number;
 
 export interface FruitSpotState {
+  /** Does fruit grow here this round? */
+  bears: boolean;
   hanging: boolean;
   /** Seconds until regrowth (only meaningful while not hanging). */
   regrowIn: number;
@@ -16,7 +18,7 @@ export class FruitTreeState {
   private cooldown = 0;
 
   constructor(spotCount: number) {
-    this.spots = Array.from({ length: spotCount }, () => ({ hanging: true, regrowIn: 0 }));
+    this.spots = Array.from({ length: spotCount }, () => ({ bears: true, hanging: true, regrowIn: 0 }));
   }
 
   get hangingCount(): number {
@@ -49,17 +51,19 @@ export class FruitTreeState {
     return dropped;
   }
 
-  /** Fill the tree again at once. Returns the indices of spots that were bare. */
-  refill(): number[] {
+  /** New round: `count` random spots bear fruit, now and when it regrows; the rest stay empty. */
+  fill(count: number, random: RandomFn): void {
     this.cooldown = 0;
-    const bare: number[] = [];
+    const order = this.spots.map((_, i) => i);
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    const chosen = new Set(order.slice(0, count));
     this.spots.forEach((s, i) => {
-      if (s.hanging) return;
-      s.hanging = true;
+      s.bears = s.hanging = chosen.has(i);
       s.regrowIn = 0;
-      bare.push(i);
     });
-    return bare;
   }
 
   /** Advance timers. Returns the indices of spots that regrew this step. */
@@ -67,7 +71,7 @@ export class FruitTreeState {
     this.cooldown = Math.max(0, this.cooldown - dt);
     const regrown: number[] = [];
     this.spots.forEach((s, i) => {
-      if (s.hanging) return;
+      if (s.hanging || !s.bears) return;
       s.regrowIn -= dt;
       if (s.regrowIn <= 0) {
         s.hanging = true;

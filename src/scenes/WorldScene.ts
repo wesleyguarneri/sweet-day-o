@@ -225,7 +225,7 @@ export class WorldScene extends Phaser.Scene {
     this.menus.hide();
     this.players.touch.setVisible(true);
     this.round.restart();
-    this.fruit.reset();
+    this.fruit.reset(this.online !== null && !this.online.room.isHost);
     this.guards.deploy(guards);
     this.cameraController.setTargets(this.players.players.filter((p) => !p.remote).map((p) => p.character));
     this.cameraController.snap();

@@ -39,16 +39,76 @@ function pixels(img, list, color) {
 
 // --- fruit ----------------------------------------------------------------------
 
-function drawFruit(img, x, y, kind) {
+// 10x10 each, drawn large so every kind has its own silhouette: a lobed apple
+// with a leaf, a round dimpled orange, a bell-shaped pear, a pair of cherries
+// on joined stems, and a pointed peach with a cleft.
+// d/b/c/h = dark → highlight, s = stem, l/L = leaf.
+const FRUIT_ART = {
+  apple: [
+    '....s.lL..',
+    '....slL...',
+    '.bccsbbbb.',
+    'bchhcbbbbb',
+    'bchccbbbbd',
+    'bcccbbbbbd',
+    'bbbbbbbbdd',
+    'bbbbbbbbdd',
+    '.bbbbbbdd.',
+    '..ddd.dd..',
+  ],
+  orange: [
+    '....Ll....',
+    '..bblsbb..',
+    '.bccccbbb.',
+    'bchhccbbbb',
+    'bchccbbdbb',
+    'bcccbbbbbd',
+    'bbdbbbbbbd',
+    'bbbbbdbbdd',
+    '.bbbbbbdd.',
+    '..dddddd..',
+  ],
+  pear: [
+    '.....s....',
+    '....slL...',
+    '...bcbb...',
+    '...bcbb...',
+    '..bccbbb..',
+    '.bchcbbbb.',
+    '.bhhcbbbd.',
+    '.bchcbbbd.',
+    '.bbbbbbdd.',
+    '..dddddd..',
+  ],
+  cherry: [
+    '.....slLL.',
+    '....ssll..',
+    '...s..s...',
+    '..s...s...',
+    '.bbb...s..',
+    'bhcbb.bbb.',
+    'bccbdbhcbb',
+    'bbbbdbccbb',
+    '.bdd.bbbbd',
+    '......ddd.',
+  ],
+  peach: [
+    '..LL.s.ll.',
+    '...Llslll.',
+    '.bccdbbbb.',
+    'bchhcdbbbb',
+    'bhhcccdbbb',
+    'bchcccdbbb',
+    'bcccccdbbb',
+    '.bccccdbb.',
+    '..bccdbb..',
+    '....bb....',
+  ],
+};
+
+function fruitTones(kind) {
   const F = FRUIT[kind];
-  const pal = { d: F[0], b: F[1], c: F[2], h: F[3], s: WOOD[1], l: LEAF[2] };
-  if (kind === 'cherry') {
-    img.paint(['..s..', '.s.s.', 'bh.bh', 'dd.dd'], pal, x - 1, y - 1);
-  } else if (kind === 'pear') {
-    img.paint(['.s..', '.cb.', 'bhcb', 'bccb', '.dd.'], pal, x, y - 1);
-  } else {
-    img.paint(['.sl.', 'bchb', 'bccd', '.dd.'], pal, x, y - 1);
-  }
+  return { d: F[0], b: F[1], c: F[2], h: F[3], s: WOOD[1], l: LEAF[3], L: LEAF[4] };
 }
 
 // --- trees ----------------------------------------------------------------------
@@ -68,13 +128,6 @@ function trunk(img, x0, y0, w, h) {
   img.set(x0 + w, y0 + h - 1, BARK[1]);
   img.set(x0 + w, y0 + h - 2, BARK[1]);
 }
-
-// Where fruit hangs on a 32x40 fruit tree (sprite pixels). Fruit is drawn
-// as separate sprites so it can be shaken off — mirrored in
-// src/fruit/fruitCatalog.ts. Cherry trees use the even-numbered spots only.
-export const FRUIT_SPOTS = [
-  [6, 15], [12, 18], [20, 11], [24, 17], [11, 9], [17, 21], [18, 5], [26, 11],
-];
 
 function fruitTree(kind) {
   const tones = kind === 'cherry' ? LEAF_CHERRY : LEAF;
@@ -96,18 +149,25 @@ function fruitTree(kind) {
 }
 
 /**
- * A single fruit (8x8). Its "spot" pixel — the coordinate listed in
- * FRUIT_SPOTS — lands on sprite pixel (2, 3) for every kind.
+ * A single fruit (12x12 with its outline). Fruit hangs as separate sprites so
+ * it can be shaken off; where is listed in src/fruit/fruitCatalog.ts.
  */
 function fruitSprite(kind) {
+  return compose(12, 12, {
+    draw: (img) => img.paint(FRUIT_ART[kind], fruitTones(kind), 1, 1),
+  });
+}
+
+/** Small apple (8x8) used as the fruit symbol in the HUD. */
+function fruitIcon() {
   return compose(8, 8, {
-    draw: (img) => drawFruit(img, 2, 3, kind),
+    draw: (img) => img.paint(['.sl.', 'bchb', 'bccd', '.dd.'], fruitTones('apple'), 2, 2),
   });
 }
 
 function fruitShadow() {
-  return compose(8, 4, {
-    draw: (img) => img.fillEllipse(4, 2, 3.5, 1.5, SHADOW),
+  return compose(12, 4, {
+    draw: (img) => img.fillEllipse(6, 2, 5.5, 1.8, SHADOW),
     outline: null,
   });
 }
@@ -966,6 +1026,7 @@ export function buildObjectSprites() {
   const s = {};
   for (const k of ['apple', 'orange', 'pear', 'cherry', 'peach']) s[`tree_${k}`] = fruitTree(k);
   for (const k of ['apple', 'orange', 'pear', 'cherry', 'peach']) s[`fruit_${k}`] = fruitSprite(k);
+  s.fruit_icon = fruitIcon();
   s.fruit_shadow = fruitShadow();
   s.tree_oak = oakTree();
   s.tree_pine = pineTree(0);

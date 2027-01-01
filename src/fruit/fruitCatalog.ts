@@ -23,22 +23,37 @@ export function fruitFrame(kind: FruitKind): string {
   return `fruit_${kind}`;
 }
 
-/** Fruit sprites are 8x8; the hanging "spot" is at sprite pixel (2, 3). */
-export const FRUIT_SPRITE = { w: 8, h: 8, spotX: 2, spotY: 3, groundY: 7 } as const;
+/** Fruit sprites are 12x12; the centre hangs on the tree's spot, and groundY is the bottom row. */
+export const FRUIT_SPRITE = { w: 12, h: 12, spotX: 6, spotY: 6, groundY: 11 } as const;
 
-// Fruit spots in tree-sprite pixels (mirror of tools/pixel/objects.mjs) and
-// the tree sprite's anchor, used to convert them to offsets from the anchor.
-const SPOTS: readonly [number, number][] = [
-  [6, 15], [12, 18], [20, 11], [24, 17], [11, 9], [17, 21], [18, 5], [26, 11],
-];
+// Where fruit hangs, in tree-sprite pixels (32x40): five spots, spaced so the
+// fruit barely touches. Converted to offsets from the tree sprite's anchor.
+const SPOTS: readonly [number, number][] = [[8, 8], [23, 7], [16, 14], [7, 20], [25, 19]];
 const TREE_ANCHOR = { x: 16, y: 37 };
 
+/** Places on a tree where fruit can hang: the most it can hold. */
+export const FRUIT_PER_TREE = SPOTS.length;
+
 /** Hanging-fruit positions relative to the tree's ground anchor. */
-export function fruitSpots(kind: FruitKind): Vec2[] {
-  return SPOTS.filter((_, i) => kind !== 'cherry' || i % 2 === 0).map(([x, y]) => ({
-    x: x - TREE_ANCHOR.x,
-    y: y - TREE_ANCHOR.y,
-  }));
+export function fruitSpots(): Vec2[] {
+  return SPOTS.map(([x, y]) => ({ x: x - TREE_ANCHOR.x, y: y - TREE_ANCHOR.y }));
+}
+
+/** How many fruit a tree bears in a round, and how likely that is (adds up to 1). */
+export const FRUIT_COUNT_ODDS: readonly { count: number; chance: number }[] = [
+  { count: 3, chance: 0.6 }, // common
+  { count: 4, chance: 0.3 }, // uncommon
+  { count: 5, chance: 0.1 }, // rare
+];
+
+/** Pick a fruit count from a random number in [0, 1). */
+export function rollFruitCount(roll: number): number {
+  let left = roll;
+  for (const { count, chance } of FRUIT_COUNT_ODDS) {
+    left -= chance;
+    if (left < 0) return count;
+  }
+  return FRUIT_COUNT_ODDS[0].count; // rounding only
 }
 
 export const FRUIT_TUNING = {

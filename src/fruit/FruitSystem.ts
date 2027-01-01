@@ -14,7 +14,7 @@ import type { Rect, Vec2 } from '../collision/geometry.ts';
 import { DEPTH } from '../config/gameConfig.ts';
 import type { MapData } from '../world/MapData.ts';
 import { objectDef } from '../world/objectCatalog.ts';
-import { FRUIT_KINDS, FRUIT_SPRITE, FRUIT_TUNING, type FruitKind, fruitFrame, fruitOfTree, fruitSpots } from './fruitCatalog.ts';
+import { FRUIT_KINDS, FRUIT_SPRITE, FRUIT_TUNING, type FruitKind, fruitFrame, fruitOfTree, fruitSpots, rollFruitCount } from './fruitCatalog.ts';
 import { FruitTreeState } from './FruitTreeState.ts';
 import type { FruitRows, LooseRow } from '../online/gameProtocol.ts';
 import { scatterSpots } from './scatter.ts';
@@ -90,7 +90,7 @@ export class FruitSystem {
       const c = def.colliders[0];
       const flip = !!o.flipX;
       // Mirroring a sprite about its anchor maps pixel offset dx to -dx - 1.
-      const spots = fruitSpots(kind).map((s) => ({ x: flip ? -s.x - 1 : s.x, y: s.y }));
+      const spots = fruitSpots().map((s) => ({ x: flip ? -s.x - 1 : s.x, y: s.y }));
       const tree: FruitTree = {
         kind,
         x: o.x,
@@ -102,13 +102,25 @@ export class FruitSystem {
         hanging: [],
         sprite: treeSprites.get(`${o.x},${o.y}`) ?? null,
       };
-      tree.hanging = spots.map((_, i) => this.makeHanging(tree, i));
+      this.fillTree(tree);
       this.trees.push(tree);
     }
   }
 
   get hangingTotal(): number {
     return this.trees.reduce((n, t) => n + t.state.hangingCount, 0);
+  }
+
+  /** Roll how much fruit this tree bears and hang it. */
+  private fillTree(tree: FruitTree): void {
+    tree.state.fill(rollFruitCount(this.random()), this.random);
+    this.hangAll(tree);
+  }
+
+  /** Make the sprites match the tree's state. */
+  private hangAll(tree: FruitTree): void {
+    for (const img of tree.hanging) img?.destroy();
+    tree.hanging = tree.state.spots.map((s, i) => (s.hanging ? this.makeHanging(tree, i) : null));
   }
 
   private makeHanging(tree: FruitTree, i: number): Phaser.GameObjects.Image {
@@ -298,8 +310,11 @@ export class FruitSystem {
     }
   }
 
-  /** New round: clear the ground and fill every tree. */
-  reset(): void {
+  /**
+   * New round: clear the ground and fill every tree. Online guests start with
+   * bare trees (`bare`); the host's first snapshot fills them.
+   */
+  reset(bare = false): void {
     for (const drop of this.falling) drop.stop();
     this.falling.clear();
     for (const g of this.ground) {
@@ -310,7 +325,14 @@ export class FruitSystem {
     this.ground.length = 0;
     this.loose.clear();
     this.revision++;
-    for (const t of this.trees) for (const i of t.state.refill()) t.hanging[i] = this.makeHanging(t, i);
+    for (const t of this.trees) {
+      if (!bare) {
+        this.fillTree(t);
+        continue;
+      }
+      t.state.fill(0, this.random);
+      this.hangAll(t);
+    }
   }
 
   /**
