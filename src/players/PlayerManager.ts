@@ -26,7 +26,7 @@ import type { PlayerControls } from '../input/PlayerControls.ts';
 import { TouchControls } from '../input/TouchControls.ts';
 import type { FruitKind } from '../fruit/fruitCatalog.ts';
 import type { Side } from '../fruit/treeSides.ts';
-import { carrySpeed } from '../game/carrySpeed.ts';
+import { basketLevel, carrySpeed } from '../game/carrySpeed.ts';
 import { GUARD_TUNING } from '../guards/guardTuning.ts';
 import type { Pose } from '../online/gameProtocol.ts';
 import { RemoteMover } from '../online/RemoteMover.ts';
@@ -122,6 +122,7 @@ export class PlayerManager {
     const at = this.spawnPoints[index];
     const character = new Character(this.scene, pipVariant(index), this.world, at.x, at.y);
     character.setMovementSource(controls);
+    character.setBasket(0);
     if (tagged) character.setTag(ASSET_KEYS.objects, `tag_${index + 1}`);
     this.players.push({
       index,
@@ -260,9 +261,10 @@ export class PlayerManager {
       p.immune = Math.max(0, p.immune - dt);
       p.noPickup = Math.max(0, p.noPickup - dt);
       p.character.motor.speedScale = carrySpeed(p.basket.length);
+      p.character.setBasket(basketLevel(p.basket.length));
       if (!p.remote) this.updateEffort(p, dt);
       // Blink while the guards can't catch this fox.
-      p.character.sprite.setAlpha(p.immune > 0 && Math.floor(p.immune * 8) % 2 === 0 ? 0.45 : 1);
+      p.character.setAlpha(p.immune > 0 && Math.floor(p.immune * 8) % 2 === 0 ? 0.45 : 1);
     }
 
     // Long frames are split into small steps (no tunnelling through thin
@@ -309,7 +311,8 @@ export class PlayerManager {
       p.basket = [];
       p.stunned = p.immune = p.noPickup = 0;
       p.effort = null;
-      p.character.sprite.setAlpha(1);
+      p.character.setAlpha(1);
+      p.character.setBasket(0);
     }
     this.version++;
   }

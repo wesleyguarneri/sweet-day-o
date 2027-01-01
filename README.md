@@ -49,8 +49,8 @@ npm run dev        # http://localhost:5173
 - **Hints:** with a keyboard or gamepad, a label over the fox shows the key and what it does right now.
 - **Collecting:** stand over fruit on the ground and press the same button. Each press picks up one
   fruit, so tap quickly to clear a pile. The panels in the top-right show each player's count.
-- **Speed:** foxes have four speeds: fastest with 0–7 fruit, then slower at 8, 16 and 24. The bars in
-  each player's panel show the current one. Being caught empties the basket, so the fox is fast again.
+- **Speed:** foxes have four speeds: fastest with 0–9 fruit, then slower at 10, 25 and 40. The basket
+  on the fox's back looks fuller and heavier at each step, and the bars in each player's panel show the speed. Being caught empties the basket, so the fox is fast again.
 - **Regrowth:** picked spots regrow fruit after 30 s. Besides the great trees, the map has 13 fruit trees: apple, cherry,
   orange, peach and pear, with 3 fruit (60% of trees), 4 (30%) or 5 (10%),
   rolled again every round.

@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PIP } from '../src/characters/characterDefs.ts';
+import { BASKET, PIP } from '../src/characters/characterDefs.ts';
+import { buildBasketSheet } from '../tools/pixel/basket.mjs';
 import { buildFoxSheet } from '../tools/pixel/fox.mjs';
 
 test('no fox frame is cut off: its edge pixels are all empty', () => {
@@ -16,4 +17,16 @@ test('no fox frame is cut off: its edge pixels are all empty', () => {
       assert.equal(sheet.get(x, y)[3], 0, `frame ${Math.floor(x / w)}, row ${Math.floor(y / h)} touches its edge`);
     }
   }
+});
+
+test('the basket has a frame for every fox frame in each state, and none is cut off', () => {
+  const { frameWidth: w, frameHeight: h } = BASKET;
+  const sheet = buildBasketSheet();
+  assert.equal(BASKET.framesPerLevel, PIP.framesPerRow * 6);
+  assert.deepEqual([sheet.w, sheet.h], [w * PIP.framesPerRow, h * 6 * BASKET.levels]);
+  for (let y = 0; y < sheet.h; y++)
+    for (let x = 0; x < sheet.w; x++) {
+      if (x % w > 0 && x % w < w - 1 && y % h > 0 && y % h < h - 1) continue;
+      assert.equal(sheet.get(x, y)[3], 0, `frame ${Math.floor(x / w)},${Math.floor(y / h)} touches its edge`);
+    }
 });

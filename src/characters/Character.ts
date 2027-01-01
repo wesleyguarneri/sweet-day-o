@@ -9,7 +9,7 @@ import { DEPTH } from '../config/gameConfig.ts';
 import type { MovementSource } from '../input/MovementSource.ts';
 import { characterAnimKey } from './CharacterAnimations.ts';
 import { CharacterMotor, type Effort } from './CharacterMotor.ts';
-import type { CharacterDef } from './characterDefs.ts';
+import { BASKET, type CharacterDef } from './characterDefs.ts';
 import type { Direction } from './movement.ts';
 
 /** How long a fox takes to hop to the side of a trunk (s). */
@@ -25,6 +25,8 @@ export class Character {
   /** While hopping to a trunk: where the sprite still is, relative to the motor. */
   private hop: Vec2 = { x: 0, y: 0 };
   private hopLeft = 0;
+  private basket: Phaser.GameObjects.Image | null = null;
+  private basketLevel = 0;
 
   constructor(scene: Phaser.Scene, def: CharacterDef, world: CollisionWorld, x: number, y: number) {
     this.def = def;
@@ -45,7 +47,12 @@ export class Character {
 
   /** Just above the head, or above the tag if it has one. */
   get labelY(): number {
-    return this.motor.y - this.def.anchor.y - (this.tag?.visible ? 14 : 2);
+    return this.motor.y - this.def.anchor.y - (this.tag?.visible ? 14 : 2) - this.heapHeight;
+  }
+
+  /** A full heap of fruit sticks out above the head. */
+  private get heapHeight(): number {
+    return this.basketLevel === BASKET.levels - 1 ? 3 : 0;
   }
 
   setMovementSource(source: MovementSource | null): void {
@@ -65,6 +72,36 @@ export class Character {
     }
     this.tag.setFrame(frame).setVisible(true);
     this.syncSprite();
+  }
+
+  /** Carry a basket that looks this full (see game/carrySpeed.ts). */
+  setBasket(level: number): void {
+    if (!this.basket) {
+      this.basket = this.sprite.scene.add.image(0, 0, BASKET.textureKey, 0);
+      this.basket.setOrigin(BASKET.anchor.x / BASKET.frameWidth, BASKET.anchor.y / BASKET.frameHeight);
+      // Step in time with the fox.
+      for (const e of [Phaser.Animations.Events.ANIMATION_START, Phaser.Animations.Events.ANIMATION_UPDATE]) this.sprite.on(e, this.syncBasket, this);
+    } else if (level === this.basketLevel) return;
+    this.basketLevel = level;
+    this.syncBasket();
+  }
+
+  setAlpha(alpha: number): void {
+    this.sprite.setAlpha(alpha);
+    this.basket?.setAlpha(alpha);
+  }
+
+  private syncBasket(): void {
+    if (!this.basket) return;
+    this.basket.setFrame(this.basketLevel * BASKET.framesPerLevel + Number(this.sprite.frame.name));
+    this.basket.setPosition(this.sprite.x, this.sprite.y);
+    // On the fox's back: behind it when it faces us, otherwise in front.
+    this.basket.setDepth(this.sprite.depth + (this.motor.facing === 'down' ? -0.001 : 0.001));
+  }
+
+  /** Frame the basket shows, or null without one. */
+  get basketFrame(): number | null {
+    return this.basket && Number(this.basket.frame.name);
   }
 
   /** Frame name of the visible tag, or null when no tag is shown. */
@@ -119,6 +156,7 @@ export class Character {
 
   destroy(): void {
     this.sprite.destroy();
+    this.basket?.destroy();
     this.tag?.destroy();
   }
 
@@ -145,7 +183,7 @@ export class Character {
     this.sprite.setPosition(m.x + this.hop.x * t, m.y + this.hop.y * t);
     this.sprite.setDepth(DEPTH.objects + m.y);
     // Tag floats 2px above the head; whole pixels keep it crisp.
-    this.tag?.setPosition(Math.round(m.x), Math.round(m.y) - this.def.anchor.y - 2);
+    this.tag?.setPosition(Math.round(m.x), Math.round(m.y) - this.def.anchor.y - 2 - this.heapHeight);
     const sideways = m.facing === 'left' || m.facing === 'right';
     const state = m.effort && this.def.efforts && sideways ? m.effort : m.moving ? 'walk' : 'idle';
     const key = characterAnimKey(this.def, state, m.facing);
@@ -158,5 +196,6 @@ export class Character {
       this.sprite.anims.play({ key, startFrame });
       this.animKey = key;
     }
+    this.syncBasket();
   }
 }

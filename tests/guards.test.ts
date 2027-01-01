@@ -201,7 +201,7 @@ function lead(difficulty: Difficulty, carried: number): number {
 }
 
 test('the easier the setting, the further a running fox gets from a guard, whatever it carries', () => {
-  for (const carried of [0, 10, 20, 30]) {
+  for (const carried of [0, 10, 25, 40]) {
     const [easy, normal, hard] = DIFFICULTIES.map((d) => lead(d, carried));
     console.log(`lead with ${carried} fruit: easy ${easy.toFixed(0)}, normal ${normal.toFixed(0)}, hard ${hard.toFixed(0)}`);
     assert.ok(easy > normal + 15 && normal > hard + 15, `${carried}: ${easy}, ${normal}, ${hard}`);

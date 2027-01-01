@@ -10,9 +10,9 @@ export interface SpeedStage {
 
 /** Fastest first. Even fully loaded, a fox just outruns a guard that isn't dashing. */
 export const SPEED_STAGES: readonly SpeedStage[] = [
-  { upTo: 7, scale: 1.12 }, // 94 px/s
-  { upTo: 15, scale: 1 }, // 84
-  { upTo: 23, scale: 0.92 }, // 77
+  { upTo: 9, scale: 1.12 }, // 94 px/s
+  { upTo: 24, scale: 1 }, // 84
+  { upTo: 39, scale: 0.92 }, // 77
   { upTo: Infinity, scale: 0.84 }, // 71
 ];
 
@@ -23,4 +23,9 @@ export function speedStage(carried: number): number {
 
 export function carrySpeed(carried: number): number {
   return SPEED_STAGES[speedStage(carried)].scale;
+}
+
+/** How full the basket on a fox's back looks: 0 = empty, then one step per speed stage, up to 4 = nearly overflowing. */
+export function basketLevel(carried: number): number {
+  return carried === 0 ? 0 : speedStage(carried) + 1;
 }

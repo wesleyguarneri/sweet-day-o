@@ -157,6 +157,12 @@ function drawScarf(img, ox, oy, dir, mode, f, pal) {
   img.paint(WRAP_FRONT, pal, ox, y);
 }
 
+/** Shoulder straps of the basket (the basket itself is drawn in basket.mjs). */
+function drawStraps(img, ox, oy, dir, pal) {
+  if (dir === 'up') return; // hidden behind the basket
+  for (const x of dir === 'down' ? [3, 12] : [6]) img.vline(ox + x, oy + 12, oy + 15, pal.b);
+}
+
 // --- frame composition --------------------------------------------------------
 
 function blink(rows, eyes) {
@@ -249,12 +255,18 @@ function composeFrame(img, ox, oy, dir, mode, f, pal) {
   img.paint(body.slice(11), pal, ox, oy + 11 + bodyDy);
   img.paint(body.slice(0, 11), pal, ox, oy + bodyDy + headDip);
 
+  drawStraps(img, ox, oy + bodyDy, dir, pal);
   if (dir === 'up') img.paint(UP_TAIL, pal, ox + tailDx, oy + UP_TAIL_Y + bodyDy);
   drawScarf(img, ox, oy + bodyDy, dir, mode, f, pal);
 }
 
 // Front legs reaching out to a trunk on the right.
 const ARMS = ['ooooo.', 'OOObbo', 'ooOObo', '..ooo.'];
+
+/** Shake: rock back and forth. Heave: lean in, hold and tremble, slip back. */
+export function effortPose(mode, f) {
+  return mode === 'heave' ? { lean: [0, 1, 0, 1][f], dip: [1, 1, 1, 0][f] } : { lean: [-1, 0, 1, 0][f], dip: f % 2 ? -1 : 0 };
+}
 
 /**
  * Pushing at a trunk, facing right.
@@ -263,9 +275,7 @@ const ARMS = ['ooooo.', 'OOObbo', 'ooOObo', '..ooo.'];
 function composeEffort(img, ox, oy, mode, f, pal) {
   drawShadow(img, ox, oy);
   const heave = mode === 'heave';
-  // Shake: rock back and forth. Heave: lean in, hold and tremble, slip back.
-  const lean = heave ? [0, 1, 0, 1][f] : [-1, 0, 1, 0][f];
-  const dip = heave ? [1, 1, 1, 0][f] : f % 2 ? -1 : 0;
+  const { lean, dip } = effortPose(mode, f);
   const [back, front] = FEET.side;
   // Feet brace behind the body; while heaving the back one scrabbles.
   drawFoot(img, ox + back - 2 - (heave && f === 2 ? 1 : 0), oy + 17, heave && f === 3 ? 'lift' : 'ground', pal);
@@ -276,6 +286,7 @@ function composeEffort(img, ox, oy, mode, f, pal) {
   img.paint(body.slice(11), pal, x, oy + 11 + Math.min(dip, 0));
   img.paint(body.slice(0, 11), pal, x, oy + dip);
   drawScarf(img, x, oy + dip, 'right', 'idle', f, pal);
+  drawStraps(img, x, oy + Math.min(dip, 0), 'right', pal);
   // Paws stay on the bark while the body rocks.
   img.paint(ARMS, pal, ox + 12, oy + 11 + (heave ? 1 : 0));
   // Sweat flies off.

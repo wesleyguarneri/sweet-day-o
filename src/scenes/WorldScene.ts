@@ -454,6 +454,8 @@ export class WorldScene extends Phaser.Scene {
           remote: p.remote !== null,
           anim: p.character.sprite.anims.currentAnim?.key ?? null,
           texture: p.character.sprite.texture.key,
+          basketFrame: p.character.basketFrame,
+          foxFrame: Number(p.character.sprite.frame.name),
           tag: p.character.tagFrame,
           ...p.character.motor.snapshot(),
         }));

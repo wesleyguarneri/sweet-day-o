@@ -54,6 +54,9 @@ export const PIP: CharacterDef = {
   },
 };
 
+/** The basket on a fox's back. Its frames follow the fox sheet's; each level has its own set. */
+export const BASKET = { textureKey: 'basket', frameWidth: 36, frameHeight: 34, anchor: { x: 18, y: 30 }, framesPerLevel: 48, levels: 5 } as const;
+
 /** A computer-controlled wolf in a guard's uniform. `speed` is its dash speed. */
 export const WOLF_GUARD: CharacterDef = {
   ...PIP,
