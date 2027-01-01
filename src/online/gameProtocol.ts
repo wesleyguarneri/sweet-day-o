@@ -57,6 +57,8 @@ export interface GuestMessage {
   pose: [number, number, number, number];
   /** Shake button pressed here. */
   shake: boolean;
+  /** …or, over a fruit, pressed to pick up the fruit with this id. */
+  pick?: number;
 }
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -89,6 +91,7 @@ export function readGuestMessage(d: unknown): GuestMessage | null {
   if (typeof d !== 'object' || d === null) return null;
   const m = d as Partial<GuestMessage>;
   if (m.k !== 'fox' || !isNumber(m.round) || typeof m.shake !== 'boolean') return null;
+  if (m.pick !== undefined && !isNumber(m.pick)) return null;
   return isRow(m.pose, 4) && isFacing((m.pose as number[])[2]) ? (d as GuestMessage) : null;
 }
 

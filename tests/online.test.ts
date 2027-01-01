@@ -155,7 +155,8 @@ test('game messages are checked before use', () => {
   assert.deepEqual(unpackPose(...packPose(pose)), { ...pose, x: 12.3 });
   const fox = { k: 'fox', round: 1, pose: [1, 2, 0, 1], shake: false };
   assert.ok(readGuestMessage(fox));
-  for (const bad of [null, 3, {}, { ...fox, pose: [1, 2, 9, 1] }, { ...fox, pose: [1, 'x', 0, 1] }, { ...fox, pose: [1] }, { ...fox, shake: 1 }]) {
+  assert.ok(readGuestMessage({ ...fox, pick: 12 }));
+  for (const bad of [null, 3, {}, { ...fox, pose: [1, 2, 9, 1] }, { ...fox, pose: [1, 'x', 0, 1] }, { ...fox, pose: [1] }, { ...fox, shake: 1 }, { ...fox, pick: 'x' }, { ...fox, pick: null }]) {
     assert.equal(readGuestMessage(bad), null);
   }
   const state = { k: 'state', round: 1, elapsed: 2, outcome: null, foxes: [[0, 1, 2, 0, 1, 5, 0]], guards: [[1, 2, 3, 0, 1]], fruit: { trees: [255], loose: [[1, 0, 1, 2, 3, 4]] } };

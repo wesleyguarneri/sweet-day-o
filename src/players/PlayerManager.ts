@@ -143,7 +143,10 @@ export class PlayerManager {
       this.version++;
     }
     // Immunity only ever jumps up when a guard has just caught this fox.
-    if (immune > p.immune + 1) p.stunned = GUARD_TUNING.stunSeconds;
+    if (immune > p.immune + 1) {
+      p.stunned = GUARD_TUNING.stunSeconds;
+      p.noPickup = GUARD_TUNING.noPickupSeconds;
+    }
     p.immune = immune;
   }
 

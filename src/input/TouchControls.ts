@@ -4,7 +4,7 @@ import type { PlayerControls } from './PlayerControls.ts';
 import { readStick } from './stick.ts';
 import { isTouchDevice, onTouchDeviceChange } from './touchDevice.ts';
 
-/** On-screen stick (left) and Shake button (right) for phones and tablets. */
+/** On-screen stick (left) and Shake / Pick up button (right) for phones and tablets. */
 export class TouchControls implements PlayerControls {
   readonly id = 'touch';
   readonly label = 'Touch';
@@ -56,6 +56,11 @@ export class TouchControls implements PlayerControls {
   setVisible(visible: boolean): void {
     this.wanted = visible;
     this.refresh();
+  }
+
+  /** What the action button does right now. */
+  setAction(label: 'Shake' | 'Pick up'): void {
+    if (this.button.textContent !== label) this.button.textContent = label;
   }
 
   poll(): void {

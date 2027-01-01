@@ -6,7 +6,7 @@ import type { FruitSystem } from '../fruit/FruitSystem.ts';
 import type { Round } from '../game/Round.ts';
 import type { GuardSquad } from '../guards/GuardSquad.ts';
 import type { PlayerManager } from '../players/PlayerManager.ts';
-import { type HostMessage, type Snapshot, packPose, readGuestMessage, readHostMessage, unpackPose } from './gameProtocol.ts';
+import { type GuestMessage, type HostMessage, type Snapshot, packPose, readGuestMessage, readHostMessage, unpackPose } from './gameProtocol.ts';
 import type { OnlineRoom } from './OnlineRoom.ts';
 
 const SEND_SECONDS = 1 / 20;
@@ -21,6 +21,17 @@ export interface OnlineParts {
   bounds: Rect;
 }
 
+/** A guest's action button: shake, or pick up the fruit `pick` from (x, y). */
+export interface GuestPress {
+  slot: number;
+  x: number;
+  y: number;
+  pick: number | null;
+}
+
+/** One press of the action button: shake, or the id of the fruit to pick up. */
+export type Press = 'shake' | number;
+
 export class OnlineGame {
   readonly room: OnlineRoom;
   private readonly parts: OnlineParts;
@@ -29,7 +40,7 @@ export class OnlineGame {
   private sendIn = 0;
   private sentFruit = -1;
   private quietFor = 0;
-  private shakes: number[] = [];
+  private presses: GuestPress[] = [];
 
   /** `onBegin` runs on guests when the host starts a round. */
   constructor(room: OnlineRoom, parts: OnlineParts, onBegin: (slots: number[], guards: number) => void) {
@@ -54,14 +65,14 @@ export class OnlineGame {
     this.roundId++;
     this.sentFruit = -1;
     this.sendIn = 0;
-    this.shakes = [];
+    this.presses = [];
     this.room.send({ k: 'begin', round: this.roundId, slots, guards } satisfies HostMessage);
   }
 
-  /** Slots of the guests who pressed shake since the last call. */
-  takeShakes(): number[] {
-    const taken = this.shakes;
-    this.shakes = [];
+  /** Every time a guest pressed their action button since the last call. */
+  takePresses(): GuestPress[] {
+    const taken = this.presses;
+    this.presses = [];
     return taken;
   }
 
@@ -94,7 +105,7 @@ export class OnlineGame {
     const [x, y, facing, moving] = m.pose;
     if (x < b.x || y < b.y || x > b.x + b.w || y > b.y + b.h) return;
     this.parts.players.setRemotePose(slot, unpackPose(x, y, facing, moving));
-    if (m.shake) this.shakes.push(slot);
+    if (m.shake || m.pick !== undefined) this.presses.push({ slot, x, y, pick: m.pick ?? null });
   }
 
   // --- guest --------------------------------------------------------------------
@@ -104,14 +115,16 @@ export class OnlineGame {
     return !this.room.isHost && this.quietFor > STALE_SECONDS;
   }
 
-  guestUpdate(dt: number, shook: boolean): void {
+  guestUpdate(dt: number, press: Press | null): void {
     this.quietFor += dt;
     if (!this.stale) this.parts.round.elapsed += dt; // keeps the clock smooth between snapshots
     this.sendIn -= dt;
     const me = this.parts.players.players.find((p) => p.index === this.room.me);
-    if (!me || (this.sendIn > 0 && !shook)) return;
+    if (!me || (this.sendIn > 0 && press === null)) return;
     this.sendIn = SEND_SECONDS;
-    this.room.send({ k: 'fox', round: this.roundId, pose: packPose(me.character.motor), shake: shook });
+    const message: GuestMessage = { k: 'fox', round: this.roundId, pose: packPose(me.character.motor), shake: press === 'shake' };
+    if (typeof press === 'number') message.pick = press;
+    this.room.send(message);
   }
 
   private fromHost(m: HostMessage): void {

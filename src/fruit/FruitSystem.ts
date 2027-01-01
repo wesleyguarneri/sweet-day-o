@@ -1,11 +1,11 @@
 // Fruit on trees, shaking, falling, lying on the ground and being collected.
 //
-//  hanging ──shake──▶ falling ──lands──▶ on ground ──walk over──▶ collected
+//  hanging ──shake──▶ falling ──lands──▶ on ground ──pick up──▶ collected
 //     ▲                                                              │
 //     └──────────────────────── regrows after a while ◀──────────────┘
 //
 // Tree state lives in FruitTreeState (engine-free); this class owns the
-// sprites and animations and asks the PlayerManager who picked what up.
+// sprites and animations.
 
 import Phaser from 'phaser';
 import { ASSET_KEYS } from '../assets/assetManifest.ts';
@@ -19,6 +19,9 @@ import { FruitTreeState } from './FruitTreeState.ts';
 import type { FruitRows, LooseRow } from '../online/gameProtocol.ts';
 import { scatterSpots } from './scatter.ts';
 import { findLandingSpot } from './landing.ts';
+
+/** How long a guest waits for the host before trying the same fruit again (ms). */
+const ASK_MS = 600;
 
 interface FruitTree {
   kind: FruitKind;
@@ -43,6 +46,8 @@ interface GroundFruit {
   image: Phaser.GameObjects.Image;
   shadow: Phaser.GameObjects.Image;
   collectible: boolean;
+  /** Guest: we've asked the host for this one; skip it until this time (ms). */
+  askedUntil: number;
 }
 
 export interface Collector {
@@ -230,7 +235,7 @@ export class FruitSystem {
           shadow.destroy();
           return;
         }
-        const g: GroundFruit = { id, kind, x: land.x, y: land.y, image: img, shadow, collectible: false };
+        const g: GroundFruit = { id, kind, x: land.x, y: land.y, image: img, shadow, collectible: false, askedUntil: 0 };
         this.ground.push(g);
         // A tiny bounce, then it can be picked up.
         this.scene.tweens.add({
@@ -335,11 +340,8 @@ export class FruitSystem {
     }
   }
 
-  /**
-   * Advance regrowth and hand ground fruit to whoever is standing on it.
-   * Returns the (collector index, fruit) pairs picked up this frame.
-   */
-  update(dt: number, collectors: readonly Collector[]): { collector: number; kind: FruitKind }[] {
+  /** Advance regrowth. */
+  update(dt: number): void {
     for (const t of this.trees) {
       for (const i of t.state.update(dt)) {
         const img = this.makeHanging(t, i);
@@ -349,28 +351,37 @@ export class FruitSystem {
         this.revision++;
       }
     }
+  }
 
-    const picked: { collector: number; kind: FruitKind }[] = [];
-    for (let gi = this.ground.length - 1; gi >= 0; gi--) {
-      const g = this.ground[gi];
-      if (!g.collectible) continue;
-      let who = -1;
-      let bestD: number = FRUIT_TUNING.pickupRadius;
-      collectors.forEach((c, ci) => {
-        const d = Math.hypot(c.x - g.x, c.y - g.y);
-        if (d <= bestD) {
-          who = ci;
-          bestD = d;
-        }
-      });
-      if (who < 0) continue;
-      this.ground.splice(gi, 1);
-      this.loose.delete(g.id);
-      this.revision++;
-      picked.push({ collector: who, kind: g.kind });
-      this.collectAnimation(g, collectors[who]);
+  /** The fruit a fox at `p` is standing over (the nearest, if several). */
+  fruitUnder(p: Vec2): number | null {
+    let best: number | null = null;
+    let bestD: number = FRUIT_TUNING.pickupRadius;
+    for (const g of this.ground) {
+      const d = Math.hypot(g.x - p.x, g.y - p.y);
+      if (!g.collectible || g.askedUntil > this.scene.time.now || d > bestD) continue;
+      best = g.id;
+      bestD = d;
     }
-    return picked;
+    return best;
+  }
+
+  /** Guest: the host has been asked for this fruit, so the next press goes to another one. */
+  markAsked(id: number): void {
+    const g = this.ground.find((f) => f.id === id);
+    if (g) g.askedUntil = this.scene.time.now + ASK_MS;
+  }
+
+  /** Take one fruit off the ground. Null if it has gone or is further than `reach` from `p`. */
+  pickUp(id: number, p: Vec2, reach: number = FRUIT_TUNING.pickupRadius): FruitKind | null {
+    const gi = this.ground.findIndex((g) => g.id === id);
+    const g = this.ground[gi];
+    if (!g?.collectible || Math.hypot(g.x - p.x, g.y - p.y) > reach) return null;
+    this.ground.splice(gi, 1);
+    this.loose.delete(g.id);
+    this.revision++;
+    this.collectAnimation(g, p);
+    return g.kind;
   }
 
   /** Fruit hops up toward the collector's head and fades out. */

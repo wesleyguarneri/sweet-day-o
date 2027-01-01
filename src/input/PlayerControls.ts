@@ -10,7 +10,7 @@ export interface PlayerControls extends MovementSource {
   /** Short human-readable description, e.g. "Arrows + Enter". */
   readonly label: string;
   poll(): void;
-  /** True on the frame the action (shake) button went down. */
+  /** True on the frame the action (shake / pick up) button went down. */
   actionPressed(): boolean;
   /** True on the frame any of this control set's buttons went down. */
   anyPressed(): boolean;

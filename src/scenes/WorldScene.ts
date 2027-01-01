@@ -6,7 +6,9 @@ import { CameraController } from '../camera/CameraController.ts';
 import { ScenicPath } from '../camera/scenicPath.ts';
 import { PIP, WOLF_GUARD } from '../characters/characterDefs.ts';
 import type { CollisionWorld } from '../collision/CollisionWorld.ts';
+import type { Vec2 } from '../collision/geometry.ts';
 import { MAX_FRAME_DT } from '../config/gameConfig.ts';
+import { FRUIT_TUNING } from '../fruit/fruitCatalog.ts';
 import { FruitSystem } from '../fruit/FruitSystem.ts';
 import { Round, guardCount, teamGoal } from '../game/Round.ts';
 import { loadSettings, saveSettings } from '../game/settings.ts';
@@ -15,7 +17,7 @@ import { NavGrid } from '../guards/NavGrid.ts';
 import type { MovementSource } from '../input/MovementSource.ts';
 import { OnlineGame } from '../online/OnlineGame.ts';
 import { OnlineRoom, type RoomEnd } from '../online/OnlineRoom.ts';
-import { PlayerManager } from '../players/PlayerManager.ts';
+import { type LocalPlayer, PlayerManager } from '../players/PlayerManager.ts';
 import { HUD_REGISTRY_KEY, type HudState } from '../ui/HudScene.ts';
 import { byId } from '../ui/dom.ts';
 import { Menus } from '../ui/Menus.ts';
@@ -28,6 +30,9 @@ import { buildCollisionWorld, buildSightWorld } from '../world/worldCollision.ts
 
 /** How fast the camera drifts over the map behind the start menu (px/s). */
 const MENU_PAN_SPEED = 36;
+
+/** Guests report rounded positions, so they get a little more reach (px). */
+const GUEST_REACH = FRUIT_TUNING.pickupRadius + 2;
 
 const ROOM_END_TEXT: Record<RoomEnd, string> = {
   'not-found': 'No room has that code.',
@@ -131,13 +136,12 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private updateRound(dt: number): void {
-    const shakers = this.players.update(dt);
     const foxes = this.players.players;
-    const positions = foxes.map((p) => ({ x: p.character.x, y: p.character.y }));
-    const remoteShakes = this.online?.takeShakes() ?? [];
-    foxes.forEach((p, i) => {
-      if (shakers.includes(p) || (remoteShakes.includes(p.index) && p.stunned === 0)) this.fruit.shake(positions[i], positions);
-    });
+    for (const p of this.players.update(dt)) this.act(p, this.fruitFor(p), p.character);
+    for (const press of this.online?.takePresses() ?? []) {
+      const p = foxes.find((f) => f.index === press.slot);
+      if (p && p.stunned === 0) this.act(p, press.pick, press, GUEST_REACH);
+    }
 
     if (this.round.guardHoldLeft === 0) {
       const seen = foxes.map((p) => ({ id: p.index, x: p.character.x, y: p.character.y, immune: p.immune > 0 }));
@@ -147,10 +151,8 @@ export class WorldScene extends Phaser.Scene {
       }
     }
 
-    const collectors = foxes.filter((p) => p.noPickup === 0);
-    for (const pick of this.fruit.update(dt, collectors.map((p) => p.character))) {
-      this.players.addFruit(collectors[pick.collector], pick.kind);
-    }
+    this.fruit.update(dt);
+    this.labelButton();
 
     const outcome = this.round.update(dt, this.players.teamFruit, foxes.length);
     this.online?.hostUpdate(dt);
@@ -158,11 +160,36 @@ export class WorldScene extends Phaser.Scene {
     this.cameraController.update(dt);
   }
 
+  /** The fruit this fox would pick up if its button were pressed now. */
+  private fruitFor(p: LocalPlayer): number | null {
+    return p.noPickup > 0 ? null : this.fruit.fruitUnder(p.character);
+  }
+
+  /** One press of a fox's button: pick up one fruit, or shake the tree if it isn't over any. */
+  private act(p: LocalPlayer, fruit: number | null, at: Vec2, reach?: number): void {
+    if (fruit === null) {
+      this.fruit.shake({ x: p.character.x, y: p.character.y }, this.players.players.map((q) => ({ x: q.character.x, y: q.character.y })));
+      return;
+    }
+    const kind = p.noPickup > 0 ? null : this.fruit.pickUp(fruit, { x: at.x, y: at.y }, reach);
+    if (kind) this.players.addFruit(p, kind);
+  }
+
+  /** The on-screen button says what it will do for the fox it controls. */
+  private labelButton(): void {
+    const { players, touch } = this.players;
+    const mine = players.find((p) => p.controls === touch);
+    touch.setAction(mine && this.fruitFor(mine) !== null ? 'Pick up' : 'Shake');
+  }
+
   /** Online guest: move our fox; the host decides everything else. */
   private updateGuestRound(dt: number): void {
     const online = this.online as OnlineGame;
-    const shook = this.players.update(dt).length > 0;
-    online.guestUpdate(dt, shook);
+    const [me] = this.players.update(dt);
+    const fruit = me ? this.fruitFor(me) : null;
+    if (fruit !== null) this.fruit.markAsked(fruit);
+    online.guestUpdate(dt, me ? (fruit ?? 'shake') : null);
+    this.labelButton();
     this.guards.follow(dt);
     this.cameraController.update(dt);
     byId('net-status').hidden = !online.stale;
@@ -187,7 +214,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** The round is over: everyone stands still while the prompt is up. */
   private updateResult(dt: number): void {
-    if (!this.online || this.online.room.isHost) this.fruit.update(dt, []);
+    if (!this.online || this.online.room.isHost) this.fruit.update(dt);
     this.round.update(dt, 0, 1);
     this.cameraController.update(dt);
     if (this.round.acceptsInput) this.useMenuInput();

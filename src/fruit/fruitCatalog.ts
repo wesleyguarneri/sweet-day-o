@@ -65,7 +65,7 @@ export const FRUIT_TUNING = {
   shakeReach: 26,
   /** Seconds for an empty spot to grow a new fruit. */
   regrowSeconds: 30,
-  /** A player collects ground fruit within this distance (px) of their feet. */
+  /** A fox can pick up ground fruit within this distance (px) of its feet. */
   pickupRadius: 10,
   /** Fruit avoids landing this close (px) to any character (pickupRadius + 4). */
   landingClearance: 14,

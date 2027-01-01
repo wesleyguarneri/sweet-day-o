@@ -16,16 +16,16 @@ npm run dev        # http://localhost:5173
 
 ### Controls
 
-| Fox | Move | Shake a tree |
-| --- | ---- | ------------ |
+| Fox | Move | Shake a tree / pick up fruit |
+| --- | ---- | ---------------------------- |
 | P1 | W A S D | Space |
 | P2 | ↑ ← ↓ → | Enter |
 | P3 | I J K L | O |
 | P4 | Numpad 8 4 5 6 (or 2), Num Lock on | Numpad 0 |
 | Any fox nobody is using | Gamepad stick or d-pad | A (bottom button) |
 
-- **Phones and tablets:** a control stick (bottom left) moves your fox and a **Shake** button (bottom
-  right) shakes trees. Held sideways, they sit at the left and right edges. They appear only on
+- **Phones and tablets:** a control stick (bottom left) moves your fox and a button (bottom
+  right) shakes trees. It changes from **Shake** to **Pick up** when your fox is over a fruit. Held sideways, they sit at the left and right edges. They appear only on
   touch devices, during a round. If several foxes share the phone, you choose which is yours first.
 - **Menus:** use the mouse or touch, or any control set: move to choose, shake to confirm.
 - **Starting:** choose **Start game**, then how many foxes are playing. The keyboard fits four; a
@@ -38,8 +38,8 @@ npm run dev        # http://localhost:5173
 - **After a round:** play again with the same foxes, or go back to the menu.
 - **Shaking:** stand next to a fruit tree's trunk and press your shake button. Up to 2 fruit fall.
   The same tree can be shaken again after 0.6 s.
-- **Collecting:** walk over fruit on the ground. If several players are close, the nearest one gets
-  it. The panels in the top-right show each player's count.
+- **Collecting:** stand over fruit on the ground and press the same button. Each press picks up one
+  fruit, so tap quickly to clear a pile. The panels in the top-right show each player's count.
 - **Regrowth:** picked spots regrow fruit after 30 s. The map has 12 fruit trees: apple, cherry,
   orange, peach and pear, with 3 fruit (60% of trees), 4 (30%) or 5 (10%),
   rolled again every round.
