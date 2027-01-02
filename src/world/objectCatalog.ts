@@ -46,6 +46,7 @@ function def(
 
 const FRUIT_TREE_BOX = [r(-7, -6, 14, 7)];
 const GREAT_TREE_BOX = [r(-9, -7, 18, 8)];
+const TRIPLE_TREE_BOX = [r(-11, -8, 22, 9)];
 const SMALL_PROP_BOX = [r(-6, -6, 12, 6)];
 
 /** Fence collider from its connection mask (N=1, E=2, S=4, W=8). Anchor = tile bottom-centre - 1px. */
@@ -79,12 +80,28 @@ export const OBJECTS = {
   tree_peach: def('tree_peach', 48, 56, 24, 52, 'tree', FRUIT_TREE_BOX),
   // An ordinary tree that stands in for a great one in solo games.
   solo_peach: def('tree_peach', 48, 56, 24, 52, 'solotree', FRUIT_TREE_BOX),
+  // Ordinary trees that join in when there are at least three or four foxes.
+  tree3_apple: def('tree_apple', 48, 56, 24, 52, 'tree3', FRUIT_TREE_BOX),
+  tree3_orange: def('tree_orange', 48, 56, 24, 52, 'tree3', FRUIT_TREE_BOX),
+  tree3_pear: def('tree_pear', 48, 56, 24, 52, 'tree3', FRUIT_TREE_BOX),
+  tree3_cherry: def('tree_cherry', 48, 56, 24, 52, 'tree3', FRUIT_TREE_BOX),
+  tree3_peach: def('tree_peach', 48, 56, 24, 52, 'tree3', FRUIT_TREE_BOX),
+  tree4_apple: def('tree_apple', 48, 56, 24, 52, 'tree4', FRUIT_TREE_BOX),
+  tree4_orange: def('tree_orange', 48, 56, 24, 52, 'tree4', FRUIT_TREE_BOX),
+  tree4_pear: def('tree_pear', 48, 56, 24, 52, 'tree4', FRUIT_TREE_BOX),
+  tree4_cherry: def('tree_cherry', 48, 56, 24, 52, 'tree4', FRUIT_TREE_BOX),
+  tree4_peach: def('tree_peach', 48, 56, 24, 52, 'tree4', FRUIT_TREE_BOX),
   // Great trees (80x88): two foxes have to shake them together.
   great_apple: def('great_apple', 80, 88, 40, 83, 'greattree', GREAT_TREE_BOX),
   great_orange: def('great_orange', 80, 88, 40, 83, 'greattree', GREAT_TREE_BOX),
   great_pear: def('great_pear', 80, 88, 40, 83, 'greattree', GREAT_TREE_BOX),
   great_cherry: def('great_cherry', 80, 88, 40, 83, 'greattree', GREAT_TREE_BOX),
   great_peach: def('great_peach', 80, 88, 40, 83, 'greattree', GREAT_TREE_BOX),
+  // Great trees only for two foxes: with more, a triple tree (100x108) stands here, which takes three.
+  duo_orange: def('great_orange', 80, 88, 40, 83, 'duotree', GREAT_TREE_BOX),
+  duo_peach: def('great_peach', 80, 88, 40, 83, 'duotree', GREAT_TREE_BOX),
+  triple_orange: def('triple_orange', 100, 108, 50, 103, 'tripletree', TRIPLE_TREE_BOX),
+  triple_peach: def('triple_peach', 100, 108, 50, 103, 'tripletree', TRIPLE_TREE_BOX),
   tree_oak: def('tree_oak', 48, 56, 24, 52, 'tree', [r(-7, -6, 14, 7)]),
   tree_pine: def('tree_pine', 32, 48, 16, 45, 'tree', [r(-5, -5, 10, 6)]),
   tree_pine_b: def('tree_pine_b', 32, 48, 16, 45, 'tree', [r(-5, -5, 10, 6)]),

@@ -55,7 +55,7 @@ writeFileSync(join(outDir, 'objects.json'), JSON.stringify(atlas.json, null, 1))
 console.log(`  objects.json     ${Object.keys(atlas.json.frames).length} frames`);
 preview('objects.png', atlas.image, 3);
 
-// One fox sheet per player colour: fox_1.png … fox_5.png.
+// One fox sheet per player colour: fox_1.png … fox_4.png.
 rmSync(join(outDir, 'fox.png'), { force: true }); // pre-Phase-2 single sheet
 PLAYER_COLORS.forEach((color, i) => {
   const fox = buildFoxSheet(color);

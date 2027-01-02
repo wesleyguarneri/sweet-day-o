@@ -13,18 +13,18 @@ import type { CollisionWorld } from '../collision/CollisionWorld.ts';
 import type { Rect, Vec2 } from '../collision/geometry.ts';
 import { DEPTH } from '../config/gameConfig.ts';
 import type { MapData } from '../world/MapData.ts';
-import { objectDef } from '../world/objectCatalog.ts';
+import { type ObjectKind, objectDef } from '../world/objectCatalog.ts';
 import type { Sounds } from '../audio/Sounds.ts';
 import {
   FRUIT_KINDS,
   FRUIT_SPRITE,
   FRUIT_TUNING,
   type FruitKind,
-  GREAT_TREE_EXTRA,
+  EXTRA_FRUIT,
   fruitFrame,
   fruitOfTree,
   fruitSpots,
-  isGreatTree, isSoloTree,
+  TREES_BY_FOXES, type Hands, treeHands, treeIsThere,
   rollFruitCount,
 } from './fruitCatalog.ts';
 import { FruitTreeState } from './FruitTreeState.ts';
@@ -41,9 +41,11 @@ export interface FruitTree {
   kind: FruitKind;
   /** Takes two foxes, then drops everything at once. */
   great: boolean;
-  /** Only there in solo games, in place of a great tree. */
-  readonly solo: boolean;
-  /** False while a great tree is left out of the round (see `setGreatTrees`). */
+  /** How many foxes it takes. */
+  readonly hands: Hands;
+  /** As placed on the map; decides with how many foxes the tree is there. */
+  readonly placed: ObjectKind;
+  /** False while the tree is left out of the round (see `setFoxCount`). */
   present: boolean;
   /** Tree ground anchor (world px). */
   x: number;
@@ -121,12 +123,13 @@ export class FruitSystem {
       const c = def.colliders[0];
       const flip = !!o.flipX;
       // Mirroring a sprite about its anchor maps pixel offset dx to -dx - 1.
-      const great = isGreatTree(o.kind);
-      const spots = fruitSpots(great).map((s) => ({ x: flip ? -s.x - 1 : s.x, y: s.y }));
+      const hands = treeHands(o.kind);
+      const spots = fruitSpots(hands).map((s) => ({ x: flip ? -s.x - 1 : s.x, y: s.y }));
       const tree: FruitTree = {
         kind,
-        great,
-        solo: isSoloTree(o.kind),
+        great: hands > 1,
+        hands,
+        placed: o.kind,
         present: true,
         x: o.x,
         y: o.y,
@@ -149,22 +152,20 @@ export class FruitSystem {
   }
 
   /**
-   * Put the great trees on the map, or the solo trees instead: one fox alone
-   * can't use a great tree. Call `reset` afterwards.
+   * Put the trees for this many foxes on the map: more foxes need more fruit,
+   * and one fox alone can't use a great tree. Call `reset` afterwards.
    */
-  setGreatTrees(present: boolean): void {
-    this.world.setPresent('greattree', present);
-    this.world.setPresent('solotree', !present);
+  setFoxCount(foxes: number): void {
+    for (const tag of Object.keys(TREES_BY_FOXES) as (keyof typeof TREES_BY_FOXES)[]) this.world.setPresent(tag, TREES_BY_FOXES[tag](foxes));
     for (const t of this.trees) {
-      if (!t.great && !t.solo) continue;
-      t.present = t.great === present;
+      t.present = treeIsThere(t.placed, foxes);
       t.sprite?.setVisible(t.present);
     }
   }
 
   /** Roll how much fruit this tree bears and hang it. */
   private fillTree(tree: FruitTree): void {
-    tree.state.fill(rollFruitCount(this.random()) + (tree.great ? GREAT_TREE_EXTRA : 0), this.random);
+    tree.state.fill(rollFruitCount(this.random()) + EXTRA_FRUIT[tree.hands], this.random);
     this.hangAll(tree);
   }
 

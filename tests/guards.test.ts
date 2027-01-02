@@ -152,7 +152,7 @@ for (const id of Object.keys(MAPS) as MapId[]) {
 
   test(`${id}: spilled fruit lands where the fox can walk straight to it, however much there is`, () => {
     const box = PIP.motor.hitbox;
-    for (const from of [map.spawnPoints[0], ...trunks.map((t) => ({ x: t.x, y: t.y + 9 }))]) {
+    for (const from of [map.spawnPoints[0], ...trunks.map((t) => ({ x: t.x, y: t.y + 10 }))]) {
       for (const count of [0, 1, 40, 250]) {
         const spots = scatterSpots(world, box, from, count, () => rng.next());
         assert.equal(spots.length, count);

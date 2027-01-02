@@ -5,7 +5,7 @@ export const CODE_LENGTH = 4;
 /** No vowels, so codes never spell words; no Y, which stands in for one. */
 export const CODE_LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';
 /** One fox per person. */
-export const MAX_MEMBERS = 5;
+export const MAX_MEMBERS = 4;
 
 export type JoinError = 'not-found' | 'full' | 'playing' | 'busy';
 

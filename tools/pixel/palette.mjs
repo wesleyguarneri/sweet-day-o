@@ -69,5 +69,4 @@ export const PLAYER_COLORS = [
   { name: 'red', s: '#ec5a5e', S: '#b02e3e' },
   { name: 'yellow', s: '#f4c838', S: '#c08a18' },
   { name: 'purple', s: '#a070e0', S: '#6c44b0' },
-  { name: 'blue', s: '#4c90ec', S: '#2a5cb4' },
 ];

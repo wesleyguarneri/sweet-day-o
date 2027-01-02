@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PIP } from '../src/characters/characterDefs.ts';
-import { fruitOfTree, isGreatTree, isSoloTree } from '../src/fruit/fruitCatalog.ts';
+import { FRUIT_COUNT_ODDS, EXTRA_FRUIT, fruitOfTree, isGreatTree, isSoloTree, treeHands, treeIsThere } from '../src/fruit/fruitCatalog.ts';
+import { teamGoal } from '../src/game/Round.ts';
 import { NavGrid } from '../src/guards/NavGrid.ts';
 import { worldColliders } from '../src/world/objectCatalog.ts';
 import { buildVillageMap } from '../src/world/VillageLayout.ts';
@@ -15,8 +16,8 @@ const blocked = (x: number, y: number) => world.isBlocked({ x: x + hb.x, y: y + 
 const count = (test: (kind: string) => boolean) => map.objects.filter((o) => test(o.kind)).length;
 
 test('everything on the sketch is there', () => {
-  assert.equal(map.objects.filter((o) => fruitOfTree(o.kind) && !isGreatTree(o.kind)).length, 13);
-  assert.equal(map.objects.filter((o) => isGreatTree(o.kind)).length, 4);
+  assert.equal(map.objects.filter((o) => fruitOfTree(o.kind) && !isGreatTree(o.kind) && treeIsThere(o.kind, 1)).length, 13);
+  assert.equal(map.objects.filter((o) => isGreatTree(o.kind) && treeIsThere(o.kind, 2)).length, 4);
   assert.equal(count((k) => k.startsWith('cottage')), 24);
   assert.ok(count((k) => k.startsWith('hedge_')) > 150);
   assert.ok(count((k) => k.startsWith('tree_')) > 250, 'woods');
@@ -89,4 +90,23 @@ test('the island has a tree for two foxes, or an ordinary one in solo games', ()
   assert.equal(island.length, 2);
   assert.equal(island.filter((o) => isGreatTree(o.kind)).length, 1);
   assert.equal(island.filter((o) => isSoloTree(o.kind)).length, 1);
+});
+
+test('the trees keep up with the number of foxes', () => {
+  const average = FRUIT_COUNT_ODDS.reduce((sum, o) => sum + o.count * o.chance, 0);
+  const trees = map.objects.filter((o) => fruitOfTree(o.kind));
+  const counts = [1, 2, 3, 4].map((foxes) => {
+    const there = trees.filter((o) => treeIsThere(o.kind, foxes));
+    const fruit = there.reduce((sum, o) => sum + average + EXTRA_FRUIT[treeHands(o.kind)], 0);
+    assert.ok(fruit >= teamGoal(foxes) * 0.95, `${foxes} foxes: ${fruit} fruit for a goal of ${teamGoal(foxes)}`);
+    assert.equal(there.filter((o) => treeHands(o.kind) === 2).length, [0, 4, 2, 2][foxes - 1]);
+    assert.equal(there.filter((o) => treeHands(o.kind) === 3).length, foxes >= 3 ? 2 : 0);
+    return there.length;
+  });
+  assert.deepEqual(counts, [13, 16, 22, 28]);
+});
+
+test('fruit trees stand clear of each other', () => {
+  const trees = map.objects.filter((o) => fruitOfTree(o.kind) && treeIsThere(o.kind, 4));
+  for (const a of trees) for (const b of trees) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 4 * T, `${a.kind} and ${b.kind} at ${a.x / T},${a.y / T}`);
 });

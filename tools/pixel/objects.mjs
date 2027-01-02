@@ -187,6 +187,39 @@ function greatTree(kind) {
   });
 }
 
+/** An ancient fruit tree (100x108): takes three foxes to shake. */
+function tripleTree(kind) {
+  const tones = kind === 'cherry' ? LEAF_CHERRY : LEAF;
+  return compose(100, 108, {
+    shadow: ellipseShadow(50, 103, 34, 5),
+    draw: (img) => {
+      trunk(img, 40, 60, 20, 44);
+      for (const [x, y, w] of [[38, 101, 2], [36, 102, 4], [35, 103, 5], [60, 101, 2], [60, 102, 4], [60, 103, 5]]) img.fillRect(x, y, w, 1, x < 50 ? BARK[2] : BARK[1]);
+      // a big knot and deep grooves
+      img.fillEllipse(51, 85, 3.5, 4, BARK[0]);
+      img.fillEllipse(51, 85, 2, 2.6, BARK[1]);
+      img.vline(44, 74, 97, BARK[1]);
+      img.vline(47, 91, 101, BARK[0]);
+      img.vline(56, 76, 99, BARK[0]);
+      for (let k = 0; k < 5; k++) {
+        img.line(41, 71 + k, 26, 58 + k, k < 2 ? BARK[2] : BARK[1]);
+        img.line(58, 70 + k, 74, 57 + k, k < 2 ? BARK[2] : BARK[0]);
+      }
+      lumps(img, [
+        [20, 57, 18, 12, -0.15],
+        [80, 57, 18, 12, -0.15],
+        [50, 62, 24, 11, -0.2],
+        [50, 40, 40, 26],
+        [18, 38, 16.5, 16, 0],
+        [82, 38, 16.5, 16, 0],
+        [27, 22, 19, 15.5, 0.05],
+        [73, 22, 19, 15.5, 0.05],
+        [50, 16, 23, 14, 0.1],
+      ], tones);
+    },
+  });
+}
+
 /**
  * A single fruit (12x12 with its outline). Fruit hangs as separate sprites so
  * it can be shaken off; where is listed in src/fruit/fruitCatalog.ts.
@@ -1314,6 +1347,7 @@ export function buildObjectSprites() {
   const s = {};
   for (const k of ['apple', 'orange', 'pear', 'cherry', 'peach']) s[`tree_${k}`] = fruitTree(k);
   for (const k of ['apple', 'orange', 'pear', 'cherry', 'peach']) s[`great_${k}`] = greatTree(k);
+  for (const k of ['orange', 'peach']) s[`triple_${k}`] = tripleTree(k);
   for (const k of ['apple', 'orange', 'pear', 'cherry', 'peach']) s[`fruit_${k}`] = fruitSprite(k);
   s.fruit_icon = fruitIcon();
   s.fruit_shadow = fruitShadow();

@@ -1,6 +1,6 @@
 // Foxes working at tree trunks. An ordinary tree takes one fox and a quick
-// shake. A great tree takes two, one on each side: the first struggles with
-// it until the second arrives or the first lets go.
+// shake. A great tree takes two, one on each side, and a triple tree a third
+// in front: they struggle with it until everyone needed is there.
 
 import type { CollisionWorld } from '../collision/CollisionWorld.ts';
 import type { Rect, Vec2 } from '../collision/geometry.ts';
@@ -10,6 +10,8 @@ import { type Side, pickSide, sideOf, sideSpot } from './treeSides.ts';
 
 /** What pressing the button at a tree would do: shake it, or nothing because this side is taken. */
 export type TreeAction = 'shake' | 'otherside';
+
+const PLACES: readonly Side[] = [-1, 0, 1];
 
 export class TreeWork {
   private readonly world: CollisionWorld;
@@ -53,14 +55,29 @@ export class TreeWork {
   update(dt: number, host: boolean): void {
     for (const tree of this.fruit.trees) {
       if (!tree.great) continue;
-      const left = this.held(tree, -1);
-      const right = this.held(tree, 1);
-      if (!left && !right) continue;
-      if (host && left && right && tree.state.hangingCount && tree.state.canShake) this.fruit.shake(tree, this.everyone());
+      const at = this.holding(tree);
+      if (!at) continue;
+      if (host && at >= this.needed(tree) && tree.state.hangingCount && tree.state.canShake) this.fruit.shake(tree, this.everyone());
       else if (tree.state.hangingCount) this.fruit.strain(tree, dt);
       // It gave way: both foxes finish with a proper shake.
       if (!tree.state.hangingCount) for (const p of this.foxes.players) if (p.effort?.kind === 'heave' && this.at(tree, p)) this.foxes.finishHeave(p);
     }
+  }
+
+  /** For a struggling fox: how many foxes are at its tree, and how many it takes. */
+  progress(p: LocalPlayer): { at: number; of: number } | null {
+    const tree = this.fruit.treeInReach(p.character);
+    return tree?.great ? { at: this.holding(tree), of: this.needed(tree) } : null;
+  }
+
+  /** Never more foxes than there are, so a tree still works after somebody has left the round. */
+  private needed(tree: FruitTree): number {
+    return Math.min(tree.hands, this.foxes.players.length);
+  }
+
+  /** How many places at this tree have a struggling fox. */
+  private holding(tree: FruitTree): number {
+    return PLACES.filter((side) => this.held(tree, side)).length;
   }
 
   private everyone(): Vec2[] {

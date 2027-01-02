@@ -32,8 +32,8 @@ export interface GuestPress {
   press: Press;
 }
 
-/** One press of the action button: shake, pick up the fruit with an id, or drop all but `keep`. */
-export type Press = { do: 'shake' } | { do: 'pickup'; id: number } | { do: 'drop'; keep: number };
+/** One press of the action button: shake, pick up the fruit with an id, or drop one. */
+export type Press = { do: 'shake' } | { do: 'pickup'; id: number } | { do: 'drop' };
 
 export class OnlineGame {
   readonly room: OnlineRoom;
@@ -118,7 +118,7 @@ export class OnlineGame {
     if (x < b.x || y < b.y || x > b.x + b.w || y > b.y + b.h) return;
     this.parts.players.setRemotePose(slot, unpackPose(x, y, facing, motion));
     if (m.pick !== undefined) this.presses.push({ slot, x, y, press: { do: 'pickup', id: m.pick } });
-    else if (m.drop !== undefined) this.presses.push({ slot, x, y, press: { do: 'drop', keep: m.drop } });
+    else if (m.drop) this.presses.push({ slot, x, y, press: { do: 'drop' } });
     else if (m.shake) this.presses.push({ slot, x, y, press: { do: 'shake' } });
   }
 
@@ -138,7 +138,7 @@ export class OnlineGame {
     this.sendIn = SEND_SECONDS;
     const message: GuestMessage = { k: 'fox', round: this.roundId, pose: packPose(me.character.motor), shake: press?.do === 'shake' };
     if (press?.do === 'pickup') message.pick = press.id;
-    if (press?.do === 'drop') message.drop = press.keep;
+    if (press?.do === 'drop') message.drop = true;
     this.room.send(message);
   }
 

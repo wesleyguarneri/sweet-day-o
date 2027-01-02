@@ -1,4 +1,4 @@
-// Data describing each character: Pip the fox (in five scarf colours, one per
+// Data describing each character: Pip the fox (in four scarf colours, one per
 // local player) and the wolf guard.
 
 import { GUARD_TUNING } from '../guards/guardTuning.ts';
@@ -74,7 +74,7 @@ export const WOLF_GUARD: CharacterDef = {
   motor: { ...PIP.motor, speed: GUARD_TUNING.dashSpeed, acceleration: 700 },
 };
 
-/** Pip wearing player `index`'s scarf colour (index 0..4 → fox_1..fox_5.png). */
+/** Pip wearing player `index`'s scarf colour (index 0..3 → fox_1..fox_4.png). */
 export function pipVariant(index: number): CharacterDef {
   return { ...PIP, id: `pip-${index + 1}`, textureKey: `pip-${index + 1}` };
 }

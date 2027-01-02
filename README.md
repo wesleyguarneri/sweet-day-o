@@ -2,7 +2,7 @@
 
 A 2D pixel-art orchard game, built one milestone at a time.
 
-**Current milestone — Phase 5: Online rooms.** One to five foxes work together to gather fruit (30
+**Current milestone — Phase 5: Online rooms.** One to four foxes work together to gather fruit (30
 per fox) before three minutes run out, while computer-controlled wolf guards hunt them through a
 village of woods, ponds, hedges and homes. Play on one screen, or online in a private room with a 4-letter
 code. There are no pressure plates yet.
@@ -29,8 +29,8 @@ npm run dev        # http://localhost:5173
   picture when there is something to do, and is empty otherwise. Held sideways, they sit at the left and right edges. They appear only on
   touch devices, during a round. If several foxes share the phone, you choose which is yours first.
 - **Menus:** use the mouse or touch, or any control set: move to choose, shake to confirm.
-- **Starting:** choose **Start game**, then how many foxes are playing. The keyboard fits four; a
-  fifth needs a gamepad. Someone playing alone can use any control set.
+- **Starting:** choose **Start game**, then how many foxes are playing. All four fit on the
+  keyboard, and gamepads work too. Someone playing alone can use any control set.
 - **Goal:** 30 fruit per fox, all together, within 3 minutes. If time runs out, the guards win.
 - **Guards:** always two, controlled by the computer. They start beside the foxes and stand still for
   the first 5 seconds.
@@ -43,10 +43,12 @@ npm run dev        # http://localhost:5173
 - **After a round:** play again with the same foxes, or go back to the menu.
 - **Shaking:** stand next to a fruit tree's trunk and press your shake button. The fox grabs the nearer
   side of the trunk and all its fruit falls. Trees without fruit can't be shaken.
-- **Great trees:** four huge trees bear 8 to 10 fruit each, but need two foxes, one on each side. The
+- **Great trees:** with two or more foxes, four huge trees bear 8 to 10 fruit each, but need two foxes, one on each side. The
   first to press struggles and calls for help until the second presses on the other side; then all the
   fruit falls at once. Walking away lets go. If the struggling fox is out of your view, its **HELP!** label
-  waits at the edge of your screen with an arrow pointing the way. One is always on the island in the north-east pond. They only appear with
+  waits at the edge of your screen with an arrow pointing the way. With three or four foxes, two of them (north
+  and south-east) are even bigger triple trees with 13 to 15 fruit, which need a third fox in front; the
+  label counts who is there, such as **HELP! 1/3**. One two-fox tree is always on the island in the north-east pond. They only appear with
   two or more foxes; in solo games the island has an ordinary tree instead.
 - **Hints:** with a keyboard or gamepad, a label over the fox shows the key and what it does right now.
 - **Collecting:** stand over fruit on the ground and press the same button. Each press picks up one
@@ -54,12 +56,12 @@ npm run dev        # http://localhost:5173
 - **Speed:** foxes have four speeds: fastest with 0–9 fruit, then slower at 10, 25 and 40. The basket
   on the fox's back looks fuller and heavier at each step, and the bars in each player's panel show the speed.
   The fox tires at the same steps: it pants, then its cheeks redden, then its whole face is flushed and it huffs quickly. Being caught empties the basket, so the fox is fast again.
-- **Dropping:** with nothing to shake or pick up, the same button drops fruit behind the fox: just enough
-  to reach the next faster speed, or one at a time when it's already at its fastest. Dropped fruit
-  doesn't count towards the goal until someone picks it up again. Right after picking up or shaking,
+- **Dropping:** with nothing to shake or pick up, the same button drops fruit behind the fox, one per
+  press, so a fox being chased can tap quickly to lose weight and speed up. Dropped fruit doesn't count towards the goal until someone picks it up again. Right after picking up or shaking,
   the button won't drop anything for a moment, so quick taps are safe. With a keyboard or gamepad, the
   **Drop** label only appears when a guard is near and dropping would make the fox faster.
-- **Regrowth:** picked spots regrow fruit after 30 s. Besides the great trees, the map has 13 fruit trees: apple, cherry,
+- **Regrowth:** picked spots regrow fruit after 30 s. Solo games have 13 fruit trees and two foxes have 12 plus the great trees;
+  a third fox adds 6 more trees and a fourth another 6, so there is enough for the bigger goal. The kinds are apple, cherry,
   orange, peach and pear, with 3 fruit (60% of trees), 4 (30%) or 5 (10%),
   rolled again every round.
 - **Shared screen:** everyone stays on one screen. The camera zooms out in whole-number steps (down
@@ -69,8 +71,8 @@ npm run dev        # http://localhost:5173
 ### Playing online
 
 1. One person chooses **Play online → Create a room** and shares the 4-letter code.
-2. Up to four friends choose **Play online**, enter the code and press **Join**.
-3. Everyone can tap a free number (P1–P5) in the room to choose which fox they are.
+2. Up to three friends choose **Play online**, enter the code and press **Join**.
+3. Everyone can tap a free number (P1–P4) in the room to choose which fox they are.
 4. The host starts the game, and **Play again** starts another round with everyone in the room.
 
 Each person controls one fox with any of the controls above and has their own camera, so foxes can
@@ -144,7 +146,7 @@ src/
   players/
     PlayerManager.ts         control sets, colours, tags, baskets, being caught
     groupLeash.ts            keeps the group close enough to share the screen
-    playerColors.ts          the five player colours
+    playerColors.ts          the four player colours
   game/                      engine-free round rules (goal, clock, outcome), speed by load + saved settings
   audio/Sounds.ts            every sound effect, generated with the Web Audio API
   guards/

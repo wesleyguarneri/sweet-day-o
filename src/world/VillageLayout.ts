@@ -206,12 +206,30 @@ const FRUIT_TREES: [ObjectKind, number, number][] = [
   ['tree_pear', 77.5, 28.8], // yard above the east road (not on the sketch)
 ];
 
-/** Great trees, which two foxes shake together. Each needs room on both sides. */
+/** Great trees, which two or three foxes shake together. Each needs room on both sides and in front. */
 const GREAT_TREES: [ObjectKind, number, number][] = [
-  ['great_orange', 60, 8.2], // north lawn
+  ['duo_orange', 60, 8.2], // north lawn…
+  ['triple_orange', 60, 8.2], // …a tree for three with more foxes
   ['great_cherry', 31.5, 41], // above the big pond
-  ['great_peach', 98.5, 64.4], // south-east lawn
+  ['duo_peach', 98.5, 64.4], // south-east lawn, the same
+  ['triple_peach', 98.5, 64.4],
   ['great_peach', 102, 10.8], // on the island
+];
+
+/** More ordinary trees for three foxes, and again for four, spread over the open lawns. */
+const EXTRA_TREES: [ObjectKind, number, number][] = [
+  ['tree3_orange', 42.5, 27.5], // inside the big corner wall
+  ['tree3_apple', 71.5, 40], // south-east of the square
+  ['tree3_pear', 42, 48.5], // right of the big pond
+  ['tree3_cherry', 80, 5.5], // north edge
+  ['tree3_peach', 30, 13], // north-west lawn
+  ['tree3_apple', 94.5, 21.5], // below the maze
+  ['tree4_cherry', 66.5, 25], // north-east of the square
+  ['tree4_pear', 27.5, 66.5], // below the big pond
+  ['tree4_orange', 47.5, 67], // south edge
+  ['tree4_apple', 88.5, 53], // south-east homes
+  ['tree4_cherry', 104.5, 54.5], // fenced yard
+  ['tree4_pear', 6.5, 29.5], // west homes
 ];
 
 function placeFruitTrees(b: MapBuilder): void {
@@ -221,7 +239,7 @@ function placeFruitTrees(b: MapBuilder): void {
   }
   // Great trees are left out of solo games, which would leave the island bare.
   b.place('solo_peach', 102, 10.8, { force: true });
-  for (const [kind, x, y] of FRUIT_TREES) {
+  for (const [kind, x, y] of [...FRUIT_TREES, ...EXTRA_TREES]) {
     b.place(kind, x, y, { force: true });
     // Room to shake it and for fruit to land.
     b.reserve(x - 2.4, y - 1.4, x + 2.4, y + 2.4);
@@ -452,7 +470,7 @@ function paintGrass(b: MapBuilder): void {
 
 function placeSpawns(b: MapBuilder): void {
   // One per fox. Index 0 is player 1.
-  for (const [x, y] of [[57, 39.4], [53, 38.4], [61, 38.4], [52.4, 34], [61.6, 34]]) b.spawnPoints.push({ x: b.px(x), y: b.px(y) });
+  for (const [x, y] of [[57, 39.4], [53, 38.4], [61, 38.4], [52.4, 34]]) b.spawnPoints.push({ x: b.px(x), y: b.px(y) });
   // Guards start in the same place, across from the foxes.
   for (const [x, y] of [[55, 35], [59, 35]]) b.guardPosts.push({ x: b.px(x), y: b.px(y) });
 }

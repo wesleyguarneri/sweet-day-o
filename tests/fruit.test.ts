@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FruitTreeState } from '../src/fruit/FruitTreeState.ts';
-import { FRUIT_COUNT_ODDS, FRUIT_PER_GREAT_TREE, FRUIT_PER_TREE, FRUIT_TUNING, GREAT_TREE_EXTRA, fruitOfTree, fruitSpots, isGreatTree, isSoloTree, rollFruitCount } from '../src/fruit/fruitCatalog.ts';
+import { FRUIT_COUNT_ODDS, FRUIT_PER_GREAT_TREE, FRUIT_PER_TREE, FRUIT_TUNING, EXTRA_FRUIT, FRUIT_PER_TRIPLE_TREE, treeHands, fruitOfTree, fruitSpots, TREES_BY_FOXES, isGreatTree, isSoloTree, rollFruitCount } from '../src/fruit/fruitCatalog.ts';
 import { sideSpot } from '../src/fruit/treeSides.ts';
 import { findLandingSpot } from '../src/fruit/landing.ts';
 import { Rng } from '../src/world/rng.ts';
@@ -21,9 +21,9 @@ test('every tree has room for five fruit, in the canopy and not covering each ot
 });
 
 test('a great tree has room for its ten fruit', () => {
-  const spots = fruitSpots(true);
+  const spots = fruitSpots(2);
   assert.equal(spots.length, FRUIT_PER_GREAT_TREE);
-  assert.equal(Math.max(...FRUIT_COUNT_ODDS.map((o) => o.count)) + GREAT_TREE_EXTRA, FRUIT_PER_GREAT_TREE);
+  assert.equal(Math.max(...FRUIT_COUNT_ODDS.map((o) => o.count)) + EXTRA_FRUIT[2], FRUIT_PER_GREAT_TREE);
   for (const s of spots) assert.ok(s.y < -30 && Math.abs(s.x) <= 30);
   spots.forEach((a, i) => spots.slice(i + 1).forEach((b) => assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 12)));
 });
@@ -96,14 +96,14 @@ for (const id of Object.keys(MAPS) as MapId[]) {
   const world = buildCollisionWorld(map);
   const hb = PIP.motor.hitbox;
   const trees = map.objects.filter((o) => fruitOfTree(o.kind));
-  /** Great trees and the solo trees replacing them are never there together. */
+  /** Put the trees of a round with this kind of tree in it on the map, with as many others as possible. */
   const showWith = (kind: (typeof trees)[number]['kind']) => {
-    world.setPresent('greattree', !isSoloTree(kind));
-    world.setPresent('solotree', isSoloTree(kind));
+    const foxes = isSoloTree(kind) ? 1 : kind.startsWith('duo_') ? 2 : 4;
+    for (const tag of Object.keys(TREES_BY_FOXES) as (keyof typeof TREES_BY_FOXES)[]) world.setPresent(tag, TREES_BY_FOXES[tag](foxes));
   };
 
   test(`${id}: the map has the right number of fruit trees, with every kind among them`, () => {
-    assert.equal(trees.length, id === 'orchard' ? 15 : 17);
+    assert.equal(trees.length, id === 'orchard' ? 15 : 31);
     const kinds = new Set(trees.map((t) => fruitOfTree(t.kind)));
     assert.deepEqual([...kinds].sort(), ['apple', 'cherry', 'orange', 'peach', 'pear']);
   });
@@ -154,12 +154,12 @@ for (const id of Object.keys(MAPS) as MapId[]) {
     for (const t of trees) {
       showWith(t.kind);
       const c = objectDef(t.kind).colliders[0];
-      const tree = { x: t.x, y: t.y, trunk: { x: t.x + c.x + c.w / 2, y: t.y + c.y + c.h / 2 }, halfWidth: c.w / 2 };
-      const sides = ([-1, 1] as const).filter((side) => {
+      const tree = { x: t.x, y: t.y, trunk: { x: t.x + c.x + c.w / 2, y: t.y + c.y + c.h / 2 }, halfWidth: c.w / 2, hands: treeHands(t.kind) };
+      const sides = (treeHands(t.kind) === 3 ? ([-1, 0, 1] as const) : ([-1, 1] as const)).filter((side) => {
         const at = sideSpot(tree, side);
         return !world.isBlocked({ x: at.x + hb.x, y: at.y + hb.y, w: hb.w, h: hb.h }) && canReach(at.x, at.y, 2);
       });
-      assert.ok(sides.length >= (isGreatTree(t.kind) ? 2 : 1), `${t.kind} at ${t.x / 16},${t.y / 16}: ${sides.length} sides`);
+      assert.ok(sides.length >= treeHands(t.kind), `${t.kind} at ${t.x / 16},${t.y / 16}: ${sides.length} sides`);
       const reach = isGreatTree(t.kind) ? FRUIT_TUNING.greatShakeReach : FRUIT_TUNING.shakeReach;
       assert.ok(Math.hypot(sideSpot(tree, 1).x - tree.trunk.x, sideSpot(tree, 1).y - tree.trunk.y) < reach - 4);
     }
@@ -208,3 +208,10 @@ for (const id of Object.keys(MAPS) as MapId[]) {
     assert.ok(FRUIT_TUNING.landingClearance > FRUIT_TUNING.pickupRadius);
   });
 }
+
+test('a triple tree has room for its fifteen fruit, none covering another', () => {
+  const spots = fruitSpots(3);
+  assert.equal(spots.length, FRUIT_PER_TRIPLE_TREE);
+  assert.equal(FRUIT_PER_TRIPLE_TREE, FRUIT_PER_TREE + EXTRA_FRUIT[3]);
+  for (const a of spots) for (const b of spots) if (a !== b) assert.ok(Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) >= 11, `${a.x},${a.y} / ${b.x},${b.y}`);
+});

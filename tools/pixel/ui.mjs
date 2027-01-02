@@ -1,4 +1,4 @@
-// Tiny in-world UI sprites: player tags ("P1".."P5"), HUD digits and the
+// Tiny in-world UI sprites: player tags ("P1".."P4"), HUD digits and the
 // key and word labels over the foxes. Also the sound button's icons.
 
 import { Img } from './canvas.mjs';
@@ -100,7 +100,7 @@ function label(text, ink, paper, edge) {
 
 /** Names of the action keys and the words shown over foxes. Used by src/ui/FoxHints.ts. */
 const KEYS = { space: 'SPACE', enter: 'ENTER', o: 'O', 0: '0', a: 'A' };
-const WORDS = { shake: 'SHAKE', pickup: 'PICK UP', drop: 'DROP', help: 'HELP!', needs2: 'NEEDS 2 FOXES', otherside: 'OTHER SIDE' };
+const WORDS = { shake: 'SHAKE', pickup: 'PICK UP', drop: 'DROP', help: 'HELP!', help1: 'HELP! 1/3', help2: 'HELP! 2/3', needs2: 'NEEDS 2 FOXES', otherside: 'OTHER SIDE' };
 
 /** A 16x16 loudspeaker, with sound waves or crossed out. */
 export function soundIcon(on) {

@@ -11,12 +11,12 @@ import type { LocalPlayer, PlayerManager } from '../src/players/PlayerManager.ts
 const box = PIP.motor.hitbox;
 
 /** One tree at (200, 200) and some foxes, without the game engine. */
-function scene(great: boolean, foxes: [number, number][]) {
+function scene(great: boolean, foxes: [number, number][], hands: 1 | 2 | 3 = great ? 2 : 1) {
   const world = new CollisionWorld({ x: 0, y: 0, w: 400, h: 400 });
   const half = great ? 9 : 7;
   world.addStatic({ x: 200 - half, y: 193, w: half * 2, h: 8 }, 'tree');
   const state = new FruitTreeState(great ? 10 : 5);
-  const tree = { great, x: 200, y: 200, trunk: { x: 200, y: 197 }, halfWidth: half, state } as FruitTree;
+  const tree = { great, hands, x: 200, y: 200, trunk: { x: 200, y: 197 }, halfWidth: half, state } as FruitTree;
   let strained = 0;
   const fruit = {
     trees: [tree],
@@ -30,7 +30,7 @@ function scene(great: boolean, foxes: [number, number][]) {
   const manager = {
     players,
     brace(p: LocalPlayer, kind: 'shake' | 'heave', side: number, at: { x: number; y: number } | null) {
-      p.effort = { kind, age: 0, toward: side === 1 ? -1 : 1, held: null };
+      p.effort = { kind, age: 0, toward: { x: -side, y: 0 }, held: null };
       p.character.motor.effort = kind;
       if (at) Object.assign(p.character, at);
     },
@@ -61,6 +61,28 @@ test('a tree without fruit cannot be shaken', () => {
     s.work.press(s.players[0], true);
     assert.equal(s.players[0].effort, null);
   }
+});
+
+test('a triple tree takes three foxes: left, right and in front, wherever they come from', () => {
+  const s = scene(true, [[182, 203], [180, 204], [221, 203], [300, 300]], 3);
+  const [a, b, c] = s.players;
+  s.work.press(a, true);
+  assert.deepEqual(s.work.progress(a), { at: 1, of: 3 });
+  s.work.press(b, true);
+  assert.deepEqual([b.character.x, b.character.y], [200, 207], 'the second goes round to the front');
+  for (let i = 0; i < 60; i++) s.work.update(1 / 60, true);
+  assert.equal(s.state.hangingCount, 10, 'two are not enough');
+  assert.deepEqual(s.work.progress(a), { at: 2, of: 3 });
+  s.work.press(c, true);
+  s.work.update(1 / 60, true);
+  assert.equal(s.state.hangingCount, 0);
+});
+
+test('if somebody leaves, the foxes that are left are enough', () => {
+  const s = scene(true, [[182, 203], [221, 203]], 3);
+  for (const p of s.players) s.work.press(p, true);
+  s.work.update(1 / 60, true);
+  assert.equal(s.state.hangingCount, 0);
 });
 
 test('one fox only struggles with a great tree; a second on the other side brings everything down', () => {
@@ -102,7 +124,7 @@ test('a caught fox no longer counts, and guests never drop fruit themselves', ()
 test('a fox in front of or behind a trunk takes whichever side is free, but never hops through a wall', () => {
   const world = new CollisionWorld({ x: 0, y: 0, w: 400, h: 400 });
   world.addStatic({ x: 191, y: 193, w: 18, h: 8 }, 'tree');
-  const tree: Trunk = { x: 200, y: 200, trunk: { x: 200, y: 197 }, halfWidth: 9 };
+  const tree: Trunk = { x: 200, y: 200, trunk: { x: 200, y: 197 }, halfWidth: 9, hands: 2 };
   for (const y of [208, 190]) {
     assert.equal(pickSide(world, box, tree, { x: 198, y }), -1);
     assert.equal(pickSide(world, box, tree, { x: 198, y }, (s) => s === -1), 1);

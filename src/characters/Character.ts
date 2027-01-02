@@ -1,6 +1,6 @@
 // A character in the world: a CharacterMotor (simulation) driven by a
 // MovementSource (keyboard/gamepad today; network or AI later) and drawn with
-// a y-sorted animated sprite, plus an optional "P1".."P5" tag overhead.
+// a y-sorted animated sprite, plus an optional "P1".."P4" tag overhead.
 
 import Phaser from 'phaser';
 import type { CollisionWorld } from '../collision/CollisionWorld.ts';
@@ -236,10 +236,13 @@ export class Character {
     // Tag floats 2px above the head; whole pixels keep it crisp.
     this.tag?.setPosition(Math.round(m.x), Math.round(m.y) - this.def.anchor.y - 2 - this.heapHeight);
     const sideways = m.facing === 'left' || m.facing === 'right';
-    const state = m.effort && this.def.efforts && sideways ? m.effort : m.moving ? 'walk' : 'idle';
+    const braced = m.effort !== null && this.def.efforts !== undefined;
+    // Pushing from the front, seen from behind: the walk on the spot does for that.
+    const pushing = braced && m.facing === 'up';
+    const state = m.effort && braced && sideways ? m.effort : m.moving || pushing ? 'walk' : 'idle';
     const key = characterAnimKey(this.def, state, m.facing);
     // Legs keep pace with the speed the load allows.
-    this.sprite.anims.timeScale = state === 'walk' ? m.speedScale : 1;
+    this.sprite.anims.timeScale = pushing ? 1.3 : state === 'walk' ? m.speedScale : 1;
     if (key !== this.animKey) {
       // When turning mid-stride keep the stride phase so the gait stays smooth.
       const turning = state === 'walk' && this.animKey.includes('-walk-');

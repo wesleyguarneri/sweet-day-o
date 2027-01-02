@@ -378,7 +378,7 @@ function paintGrass(b: MapBuilder): void {
 
 function placeSpawns(b: MapBuilder): void {
   // One per fox. Index 0 is player 1, at the south edge of the plaza.
-  const pts: [number, number][] = [[48, 40.4], [45, 39.6], [51, 39.6], [44.6, 36.2], [51.4, 36.2]];
+  const pts: [number, number][] = [[48, 40.4], [45, 39.6], [51, 39.6], [44.6, 36.2]];
   for (const [x, y] of pts) b.spawnPoints.push({ x: b.px(x), y: b.px(y) });
   // Guards start in the same place, across from the foxes.
   for (const [x, y] of [[46.4, 36.4], [49.6, 36.4]]) b.guardPosts.push({ x: b.px(x), y: b.px(y) });

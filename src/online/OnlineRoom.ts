@@ -1,6 +1,6 @@
 // A browser's connection to one private room.
 
-import { RELAY_PATH, type ClientMessage, type JoinError, type RelayMessage } from './relayProtocol.ts';
+import { MAX_MEMBERS, RELAY_PATH, type ClientMessage, type JoinError, type RelayMessage } from './relayProtocol.ts';
 
 export type RoomEnd = JoinError | 'unreachable' | 'host-left' | 'lost';
 
@@ -84,6 +84,8 @@ export class OnlineRoom {
     switch (m.t) {
       case 'joined':
       case 'members':
+        // A room server from before the limit was four may still let a fifth in.
+        if (m.you >= MAX_MEMBERS) return this.end('full');
         if (m.t === 'joined') this.code = m.code;
         this.me = m.you;
         this.host = m.host;

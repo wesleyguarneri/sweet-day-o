@@ -6,10 +6,10 @@ import type Phaser from 'phaser';
 import { ASSET_KEYS } from '../assets/assetManifest.ts';
 import { DEPTH } from '../config/gameConfig.ts';
 
-export type HintWord = 'shake' | 'pickup' | 'drop' | 'help' | 'needs2' | 'otherside';
+export type HintWord = 'shake' | 'pickup' | 'drop' | 'help' | 'help1' | 'help2' | 'needs2' | 'otherside';
 
 export interface FoxHint {
-  /** Fox number (0-4). */
+  /** Fox number (0-3). */
   readonly index: number;
   /** Where the bottom middle of the label goes. */
   readonly x: number;

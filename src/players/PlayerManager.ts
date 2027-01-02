@@ -1,4 +1,4 @@
-// The foxes: up to five on one screen, or one per person online.
+// The foxes: up to four on one screen, or one per person online.
 //
 // Each game starts with a chosen number of foxes. Fox 1-4 begin on their own
 // keyboard set (WASD, arrows, IJKL, numpad). Pressing a button on any other
@@ -38,7 +38,7 @@ export interface Bracing {
   /** Seconds since it started. */
   age: number;
   /** Which way the trunk is. */
-  readonly toward: Side;
+  readonly toward: Vec2;
   /** Direction held since before the press: it doesn't count as letting go. */
   held: Vec2 | null;
 }
@@ -224,12 +224,13 @@ export class PlayerManager {
     }
   }
 
-  /** Start shaking or struggling with a tree whose trunk is on the other side from `side`; `at` is where to stand. */
+  /** Start shaking or struggling with a tree standing on this `side` of its trunk; `at` is where to stand. */
   brace(p: LocalPlayer, kind: Effort, side: Side, at: Vec2 | null): void {
     const { x, y } = p.character.intent();
-    p.effort = { kind, age: 0, toward: side === 1 ? -1 : 1, held: x !== 0 || y !== 0 ? { x, y } : null };
+    const toward = side === 0 ? { x: 0, y: -1 } : { x: -side, y: 0 };
+    p.effort = { kind, age: 0, toward, held: x !== 0 || y !== 0 ? { x, y } : null };
     p.noDrop = NO_DROP_AFTER_SHAKE;
-    p.character.brace(kind, side === 1 ? 'left' : 'right', at);
+    p.character.brace(kind, side === 0 ? 'up' : side === 1 ? 'left' : 'right', at);
   }
 
   /** The great tree gave way: end the struggle with a shake. */
@@ -249,7 +250,7 @@ export class PlayerManager {
     const length = Math.hypot(x, y);
     if (e.held && x * e.held.x + y * e.held.y < 0.8 * length * Math.hypot(e.held.x, e.held.y)) e.held = null;
     if (length === 0) e.held = null;
-    const leaving = length > 0 && !e.held && x * e.toward < 0.5 * length;
+    const leaving = length > 0 && !e.held && x * e.toward.x + y * e.toward.y < 0.5 * length;
     const done = e.kind === 'shake' ? e.age >= SHAKE_SECONDS || (e.age >= ROOTED_SECONDS && length > 0) : leaving;
     if (!done) return;
     p.effort = null;
@@ -333,10 +334,10 @@ export class PlayerManager {
     this.version++;
   }
 
-  /** The fox throws off all but `keep` fruit, the latest first. Returns what it dropped. */
-  dropFruit(player: LocalPlayer, keep: number): FruitKind[] {
-    const dropped = player.basket.splice(keep);
-    if (dropped.length) this.version++;
+  /** The fox throws off the fruit it picked up last. Returns it, or null if the basket is empty. */
+  dropFruit(player: LocalPlayer): FruitKind | null {
+    const dropped = player.basket.pop() ?? null;
+    if (dropped) this.version++;
     return dropped;
   }
 

@@ -13,7 +13,7 @@ import { MAX_FRAME_DT } from '../config/gameConfig.ts';
 import { FRUIT_TUNING } from '../fruit/fruitCatalog.ts';
 import { FruitSystem } from '../fruit/FruitSystem.ts';
 import { TreeWork } from '../fruit/TreeWork.ts';
-import { keepAfterDrop, speedStage } from '../game/carrySpeed.ts';
+import { speedStage } from '../game/carrySpeed.ts';
 import { GUARD_COUNT, Round, teamGoal } from '../game/Round.ts';
 import { loadSettings, saveSettings } from '../game/settings.ts';
 import { GuardSquad } from '../guards/GuardSquad.ts';
@@ -23,6 +23,7 @@ import type { TouchAction } from '../input/TouchControls.ts';
 import { OnlineGame, type Press } from '../online/OnlineGame.ts';
 import { OnlineRoom, type RoomEnd } from '../online/OnlineRoom.ts';
 import { type LocalPlayer, PlayerManager } from '../players/PlayerManager.ts';
+import { MAX_LOCAL_PLAYERS } from '../players/playerColors.ts';
 import { HUD_REGISTRY_KEY, type HudState } from '../ui/HudScene.ts';
 import { byId } from '../ui/dom.ts';
 import { type Insets, edgeMarker } from '../ui/edgeMarker.ts';
@@ -42,10 +43,8 @@ const MENU_PAN_SPEED = 36;
 /** Guests report rounded positions, so they get a little more reach (px). */
 const GUEST_REACH = FRUIT_TUNING.pickupRadius + 2;
 
-/** No dropping for this long (s) after picking up, so tapping quickly at a pile can't throw it all away again… */
+/** No dropping for this long (s) after picking up, so tapping quickly at a pile can't throw it away again. */
 const NO_DROP_AFTER_PICKUP = 0.8;
-/** …nor right after the last drop, so a double tap counts once. */
-const DROP_GAP = 0.25;
 /** With a guard this near (px), a loaded fox is told it can drop fruit. */
 const DANGER_RANGE = 110;
 /** Height (px) of the panels along the top of the screen, and a label below them. */
@@ -130,7 +129,7 @@ export class WorldScene extends Phaser.Scene {
       this.sounds,
     );
 
-    this.showGreatTrees(true);
+    this.placeTrees(MAX_LOCAL_PLAYERS);
     this.fruit.reset();
 
     const T = this.map.tileSize;
@@ -184,14 +183,14 @@ export class WorldScene extends Phaser.Scene {
       const press = this.pressOf(p);
       if (press.do === 'shake') this.trees.press(p, true);
       else if (press.do === 'pickup') this.take(p, press.id, p.character);
-      else this.drop(p, press.keep, p.character);
+      else this.drop(p, p.character);
     }
     for (const { slot, x, y, press } of this.online?.takePresses() ?? []) {
       const p = foxes.find((f) => f.index === slot);
       if (!p || p.stunned > 0) continue;
       if (press.do === 'shake') this.trees.remoteShake({ x, y });
       else if (press.do === 'pickup') this.take(p, press.id, { x, y }, GUEST_REACH);
-      else this.drop(p, press.keep, { x, y });
+      else this.drop(p, { x, y });
     }
     this.trees.update(dt, true);
 
@@ -237,16 +236,15 @@ export class WorldScene extends Phaser.Scene {
   private pressOf(p: LocalPlayer): Press {
     const id = this.fruitFor(p);
     if (id !== null) return { do: 'pickup', id };
-    return this.canDrop(p) ? { do: 'drop', keep: keepAfterDrop(p.basket.length) } : { do: 'shake' };
+    return this.canDrop(p) ? { do: 'drop' } : { do: 'shake' };
   }
 
-  /** Drop all but `keep` fruit from (x, y), behind the fox so it can run on. */
-  private drop(p: LocalPlayer, keep: number, { x, y }: Vec2): void {
-    const kinds = this.players.dropFruit(p, keep);
-    if (!kinds.length) return;
-    p.noDrop = DROP_GAP;
+  /** Drop one fruit from (x, y), behind the fox so it can run on. */
+  private drop(p: LocalPlayer, { x, y }: Vec2): void {
+    const kind = this.players.dropFruit(p);
+    if (!kind) return;
     this.sounds.play('drop', { x, y });
-    this.fruit.spill({ x, y }, kinds, BEHIND[p.character.motor.facing]);
+    this.fruit.spill({ x, y }, [kind], BEHIND[p.character.motor.facing]);
   }
 
   /** Is a guard close enough that a loaded fox should think about dropping fruit? */
@@ -269,9 +267,11 @@ export class WorldScene extends Phaser.Scene {
       const { motor, labelY } = p.character;
       const hint = (word: FoxHint['word'], key: string | null = null) => hints.push({ index: p.index, x: motor.x, y: labelY, word, key });
       if (motor.effort === 'heave') {
+        const progress = this.trees.progress(p);
+        const call = progress?.of === 3 && progress.at < 3 ? (progress.at === 2 ? 'help2' : 'help1') : 'help';
         const edge = edgeMarker(view, insets, { x: motor.x, y: motor.y - 10 });
-        if (edge) hints.push({ index: p.index, x: edge.x, y: edge.y, word: 'help', key: null, toward: edge });
-        else hint(players.length > 1 ? 'help' : 'needs2');
+        if (edge) hints.push({ index: p.index, x: edge.x, y: edge.y, word: call, key: null, toward: edge });
+        else hint(players.length > 1 ? call : 'needs2');
         continue;
       }
       if (p.remote || p.stunned > 0 || !p.controls) continue;
@@ -297,7 +297,7 @@ export class WorldScene extends Phaser.Scene {
   private hintInsets(): Insets {
     const { zoom } = this.cameras.main;
     const { left, right, bottom } = this.players.touch.insets();
-    return { left: left / zoom + 26, right: right / zoom + 26, top: HUD_ROOM, bottom: bottom / zoom + 14 };
+    return { left: left / zoom + 32, right: right / zoom + 32, top: HUD_ROOM, bottom: bottom / zoom + 14 };
   }
 
   /** Blow the whistle when the guards set off. */
@@ -317,10 +317,7 @@ export class WorldScene extends Phaser.Scene {
       this.fruit.markAsked(press.id);
       me.noDrop = NO_DROP_AFTER_PICKUP;
     }
-    if (me && press?.do === 'drop') {
-      this.sounds.play('drop', me.character);
-      me.noDrop = DROP_GAP;
-    }
+    if (me && press?.do === 'drop') this.sounds.play('drop', me.character);
     online.guestUpdate(dt, press);
     this.trees.update(dt, false);
     this.watchGuards();
@@ -394,7 +391,7 @@ export class WorldScene extends Phaser.Scene {
     this.round.restart();
     this.guardsHeld = false;
     this.sounds.play('start');
-    this.showGreatTrees(this.players.players.length > 1);
+    this.placeTrees(this.players.players.length);
     this.fruit.reset(this.online !== null && !this.online.room.isHost);
     this.guards.deploy(guards, this.settings.difficulty);
     this.cameraController.setTargets(this.players.players.filter((p) => !p.remote).map((p) => p.character));
@@ -402,9 +399,9 @@ export class WorldScene extends Phaser.Scene {
     this.registry.set(HUD_REGISTRY_KEY, { players: this.players, round: this.round, guards } satisfies HudState);
   }
 
-  /** Great trees take two foxes, so they only appear when there are at least two; the trees for solo games take their place otherwise. */
-  private showGreatTrees(present: boolean): void {
-    this.fruit.setGreatTrees(present);
+  /** The trees on the map depend on how many foxes there are to feed. */
+  private placeTrees(foxes: number): void {
+    this.fruit.setFoxCount(foxes);
     this.nav.refresh();
   }
 
@@ -429,7 +426,7 @@ export class WorldScene extends Phaser.Scene {
     this.players.clear();
     this.guards.deploy(0, this.settings.difficulty);
     this.round.restart();
-    this.showGreatTrees(true);
+    this.placeTrees(MAX_LOCAL_PLAYERS);
     this.fruit.reset();
   }
 
@@ -594,7 +591,7 @@ export class WorldScene extends Phaser.Scene {
         return {
           hanging: scene.fruit.hangingTotal,
           ground: scene.fruit.ground.map((g) => ({ kind: g.kind, x: g.x, y: g.y, collectible: g.collectible })),
-          trees: scene.fruit.trees.map((t) => ({ kind: t.kind, x: t.x, y: t.y, trunk: t.trunk, great: t.great, present: t.present, visible: t.sprite?.visible, hanging: t.state.hangingCount })),
+          trees: scene.fruit.trees.map((t) => ({ kind: t.kind, x: t.x, y: t.y, trunk: t.trunk, great: t.great, hands: t.hands, present: t.present, visible: t.sprite?.visible, hanging: t.state.hangingCount })),
         };
       },
       map: { width: this.map.widthTiles * this.map.tileSize, height: this.map.heightTiles * this.map.tileSize, objects: this.map.objects.length },

@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { WebSocket } from 'ws';
 import { attachRelay } from '../server/relay.ts';
 import { packPose, readGuestMessage, readHostMessage, unpackPose } from '../src/online/gameProtocol.ts';
-import { CODE_LETTERS, type RelayMessage } from '../src/online/relayProtocol.ts';
+import { CODE_LETTERS, MAX_MEMBERS, type RelayMessage } from '../src/online/relayProtocol.ts';
 
 let server: Server;
 let relay: ReturnType<typeof attachRelay>;
@@ -64,8 +64,9 @@ test('a room has a four-letter code; friends join with it in any case', async ()
 test('wrong codes, full rooms and rooms mid-round are refused', async () => {
   const lost = await guest('AAAA');
   assert.equal((await lost.next('error')).reason, 'not-found');
+  assert.equal(MAX_MEMBERS, 4);
   const { p, code } = await host();
-  for (let i = 1; i < 5; i++) assert.equal((await (await guest(code)).next('joined')).you, i);
+  for (let i = 1; i < MAX_MEMBERS; i++) assert.equal((await (await guest(code)).next('joined')).you, i);
   assert.equal((await (await guest(code)).next('error')).reason, 'full');
   const other = await host();
   await other.p.send({ t: 'lock', locked: true });
@@ -157,8 +158,8 @@ test('game messages are checked before use', () => {
   const fox = { k: 'fox', round: 1, pose: [1, 2, 0, 1], shake: false };
   assert.ok(readGuestMessage(fox));
   assert.ok(readGuestMessage({ ...fox, pick: 12 }));
-  assert.ok(readGuestMessage({ ...fox, drop: 9 }));
-  for (const bad of [null, 3, {}, { ...fox, pose: [1, 2, 9, 1] }, { ...fox, pose: [1, 2, 0, 4] }, { ...fox, pose: [1, 'x', 0, 1] }, { ...fox, pose: [1] }, { ...fox, shake: 1 }, { ...fox, pick: 'x' }, { ...fox, pick: null }, { ...fox, drop: -1 }, { ...fox, drop: 1.5 }, { ...fox, drop: 'x' }]) {
+  assert.ok(readGuestMessage({ ...fox, drop: true }));
+  for (const bad of [null, 3, {}, { ...fox, pose: [1, 2, 9, 1] }, { ...fox, pose: [1, 2, 0, 4] }, { ...fox, pose: [1, 'x', 0, 1] }, { ...fox, pose: [1] }, { ...fox, shake: 1 }, { ...fox, pick: 'x' }, { ...fox, pick: null }, { ...fox, drop: false }, { ...fox, drop: 9 }]) {
     assert.equal(readGuestMessage(bad), null);
   }
   assert.ok(readHostMessage({ k: 'lobby', difficulty: 'easy' }));
