@@ -121,6 +121,11 @@ body {
   user-select: text;
 }
 
+#lobby-link {
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
 #lobby-foxes {
   display: flex;
   flex-wrap: wrap;

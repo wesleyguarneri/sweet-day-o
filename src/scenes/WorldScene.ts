@@ -21,6 +21,7 @@ import { NavGrid } from '../guards/NavGrid.ts';
 import type { MovementSource } from '../input/MovementSource.ts';
 import type { TouchAction } from '../input/TouchControls.ts';
 import { OnlineGame, type Press } from '../online/OnlineGame.ts';
+import { invitedRoom, withoutRoom } from '../online/inviteLink.ts';
 import { OnlineRoom, type RoomEnd } from '../online/OnlineRoom.ts';
 import { type LocalPlayer, PlayerManager } from '../players/PlayerManager.ts';
 import { MAX_LOCAL_PLAYERS } from '../players/playerColors.ts';
@@ -166,6 +167,8 @@ export class WorldScene extends Phaser.Scene {
       () => this.openPause(),
       () => (this.paused ? this.closePause() : this.openPause()),
     );
+
+    this.followInvite();
 
     const params = new URLSearchParams(window.location.search);
     if (params.has('debug')) this.debug = new DebugOverlay(this, this.collision);
@@ -508,10 +511,19 @@ export class WorldScene extends Phaser.Scene {
 
   // --- online rooms ---------------------------------------------------------------
 
+  /** Opened through a shared link: go straight into that room. */
+  private followInvite(): void {
+    const code = invitedRoom(window.location.href);
+    if (!code) return;
+    window.history.replaceState(null, '', withoutRoom(window.location.href));
+    this.menus.showOnline('', code);
+    this.openRoom(code);
+  }
+
   /** Create a room (null) or join one by its code. */
   private openRoom(code: string | null): void {
     this.online?.room.leave();
-    this.menus.setOnlineStatus('Connecting…');
+    this.menus.setOnlineStatus(code ? `Joining room ${code}…` : 'Connecting…');
     const room = new OnlineRoom(code, {
       changed: () => this.roomChanged(),
       locked: () => this.beginHosting(),
@@ -519,7 +531,8 @@ export class WorldScene extends Phaser.Scene {
         this.online?.receive(from, data);
         if (!this.inMenu && this.round.over && !room.isHost && !this.menus.showing('result')) this.endRound();
       },
-      ended: (reason) => this.leaveRoom(ROOM_END_TEXT[reason]),
+      // If joining failed, leave the code there to try again.
+      ended: (reason) => this.leaveRoom(ROOM_END_TEXT[reason], room.joined ? '' : (code ?? '')),
     });
     this.online = new OnlineGame(
       room,
@@ -580,11 +593,11 @@ export class WorldScene extends Phaser.Scene {
     this.beginRound(guards);
   }
 
-  private leaveRoom(status: string): void {
+  private leaveRoom(status: string, code = ''): void {
     this.online?.room.leave();
     this.online = null;
     if (!this.inMenu) this.clearGame();
-    this.menus.showOnline(status);
+    this.menus.showOnline(status, code);
   }
 
   /** While someone types a room code, the game must not swallow the letters. */

@@ -72,8 +72,9 @@ npm run dev        # http://localhost:5173
 
 ### Playing online
 
-1. One person chooses **Play online → Create a room** and shares the 4-letter code.
-2. Up to three friends choose **Play online**, enter the code and press **Join**.
+1. One person chooses **Play online → Create a room** and presses **Share link** (or reads out the 4-letter code).
+   On a phone this opens the share menu; on a computer it copies the link.
+2. Up to three friends open the link and land straight in the room. Or they choose **Play online**, enter the code and press **Join**.
 3. Everyone can tap a free number (P1–P4) in the room to choose which fox they are.
 4. The host starts the game, and **Play again** starts another round with everyone in the room.
 

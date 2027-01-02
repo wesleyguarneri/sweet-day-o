@@ -303,6 +303,13 @@ function composeEffort(img, ox, oy, mode, f, pal) {
   if (heave) for (const [dx, dy] of [[[2, 4]], [[1, 2], [3, 5]], [[0, 1], [1, 4]], [[0, 3]]][f]) img.fillRect(ox + dx, oy + dy, 1, 2, pal.d);
 }
 
+/** Just the face, seen from the front (16x16): the browser tab's icon. */
+export function foxFace() {
+  const img = new Img(16, 16);
+  img.paint([...DOWN_BODY.slice(0, 11), '...oooooooooo...'], palette(), 0, 2);
+  return img;
+}
+
 export function buildFoxSheet(scarf = SCARF_TEAL) {
   const pal = palette(scarf);
   const sheet = new Img(FRAME_W * 8, FRAME_H * 6);

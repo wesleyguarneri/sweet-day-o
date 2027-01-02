@@ -6,9 +6,11 @@ import { type Outcome, ROUND_SECONDS } from '../game/Round.ts';
 import type { Settings } from '../game/settings.ts';
 import { DIFFICULTIES, type Difficulty } from '../guards/guardTuning.ts';
 import { isTouchDevice } from '../input/touchDevice.ts';
+import { inviteLink } from '../online/inviteLink.ts';
 import { CODE_LENGTH, MAX_MEMBERS } from '../online/relayProtocol.ts';
 import { PLAYER_COLORS } from '../players/playerColors.ts';
 import { byId } from './dom.ts';
+import { shareLink } from './shareLink.ts';
 
 export type MenuScreen = 'title' | 'settings' | 'foxes' | 'mine' | 'online' | 'lobby' | 'pause' | 'result';
 const SCREENS: readonly MenuScreen[] = ['title', 'settings', 'foxes', 'mine', 'online', 'lobby', 'pause', 'result'];
@@ -84,6 +86,7 @@ export class Menus {
       this.show('title');
     });
     on('lobby-start', () => actions.startOnline());
+    on('lobby-share', () => void this.share());
     on('lobby-leave', () => actions.leaveRoom());
     byId<HTMLFormElement>('join-form').onsubmit = (e) => {
       e.preventDefault();
@@ -153,9 +156,20 @@ export class Menus {
     this.show('mine');
   }
 
-  /** The create/join screen, with a message such as why a room ended. */
-  showOnline(status: string): void {
-    this.codeInput.value = '';
+  /** Share the link to this room, and say what happened. */
+  private async share(): Promise<void> {
+    const code = byId('lobby-code').textContent ?? '';
+    const link = inviteLink(window.location.href, code);
+    const outcome = await shareLink(link, `Join my room in Sweet Day-O! The code is ${code}.`);
+    if (outcome === 'shared' || byId('lobby-code').textContent !== code) return;
+    const note = byId('lobby-link');
+    note.textContent = outcome === 'copied' ? 'Link copied! Send it to your friends.' : `Copy this link: ${link}`;
+    note.hidden = false;
+  }
+
+  /** The create/join screen, with a message such as why a room ended, and a code to try (again). */
+  showOnline(status: string, code = ''): void {
+    this.codeInput.value = code;
     this.show('online');
     this.setOnlineStatus(status);
   }
@@ -166,6 +180,7 @@ export class Menus {
 
   showLobby(view: LobbyView): void {
     const host = view.me === view.host;
+    if (this.current !== 'lobby') byId('lobby-link').hidden = true;
     byId('lobby-code').textContent = view.code;
     // The list is rebuilt, so put the highlight back where it was.
     const focused = (document.activeElement as HTMLElement | null)?.dataset.fox;
@@ -193,7 +208,7 @@ export class Menus {
     chosen.hidden = host || view.difficulty === null;
     chosen.textContent = view.difficulty ? `Difficulty: ${difficultyName(view.difficulty)}` : '';
     byId('lobby-hint').textContent = host
-      ? 'Share the code, then start when everyone is here.'
+      ? 'Share the link or the code, then start when everyone is here.'
       : `Waiting for the host to start…${isTouchDevice() ? '' : ' Any of the controls below will move your fox.'}`;
     const main = host ? start : byId('lobby-leave');
     if (this.current !== 'lobby') {

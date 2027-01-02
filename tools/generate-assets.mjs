@@ -13,7 +13,7 @@ import { encodePng } from './pixel/png.mjs';
 import { Img } from './pixel/canvas.mjs';
 import { buildTileset } from './pixel/tiles.mjs';
 import { buildObjectSprites, packAtlas, dropIcon, pickUpIcon, shakeIcon } from './pixel/objects.mjs';
-import { buildFoxSheet } from './pixel/fox.mjs';
+import { buildFoxSheet, foxFace } from './pixel/fox.mjs';
 import { buildBasketSheet } from './pixel/basket.mjs';
 import { buildTiredSheet } from './pixel/tired.mjs';
 import { buildGuardSheet } from './pixel/guard.mjs';
@@ -83,3 +83,11 @@ for (const [name, icon] of [['action_shake.png', shakeIcon()], ['action_pickup.p
 const logo = buildLogo();
 save('logo.png', logo);
 preview('logo.png', logo, 4, '#3f8c3c');
+
+// Browser tab icon, and the home screen icon on phones (which needs a background).
+const face = foxFace();
+save('favicon.png', face.scaled(4));
+const home = new Img(18, 18);
+home.fillRect(0, 0, 18, 18, '#6bbd4e');
+home.blit(face, 1, 1);
+save('home_icon.png', home.scaled(10));
