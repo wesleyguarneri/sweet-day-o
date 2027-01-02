@@ -143,6 +143,13 @@ function puff() {
   return img;
 }
 
+/** Three bars: the in-game menu button (16x16). */
+export function menuIcon() {
+  const img = new Img(16, 16);
+  for (const y of [3, 7, 11]) img.fillRect(2, y, 12, 2, '#fff3dc');
+  return img;
+}
+
 export function buildUiSprites() {
   const s = {};
   for (let n = 0; n <= 9; n++) s[`digit_${n}`] = digit(n);

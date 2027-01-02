@@ -1,9 +1,10 @@
+import { CollisionWorld } from '../src/collision/CollisionWorld.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FruitTreeState } from '../src/fruit/FruitTreeState.ts';
 import { FRUIT_COUNT_ODDS, FRUIT_PER_GREAT_TREE, FRUIT_PER_TREE, FRUIT_TUNING, EXTRA_FRUIT, FRUIT_PER_TRIPLE_TREE, treeHands, fruitOfTree, fruitSpots, TREES_BY_FOXES, isGreatTree, isSoloTree, rollFruitCount } from '../src/fruit/fruitCatalog.ts';
 import { sideSpot } from '../src/fruit/treeSides.ts';
-import { findLandingSpot } from '../src/fruit/landing.ts';
+import { findLandingSpot, landingSpots } from '../src/fruit/landing.ts';
 import { Rng } from '../src/world/rng.ts';
 import { MAPS, type MapId } from '../src/world/maps.ts';
 import { buildCollisionWorld } from '../src/world/worldCollision.ts';
@@ -214,4 +215,27 @@ test('a triple tree has room for its fifteen fruit, none covering another', () =
   assert.equal(spots.length, FRUIT_PER_TRIPLE_TREE);
   assert.equal(FRUIT_PER_TRIPLE_TREE, FRUIT_PER_TREE + EXTRA_FRUIT[3]);
   for (const a of spots) for (const b of spots) if (a !== b) assert.ok(Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) >= 11, `${a.x},${a.y} / ${b.x},${b.y}`);
+});
+
+test('fruit lands evenly around the trunk, whichever side the shaker is on', () => {
+  const world = new CollisionWorld({ x: 0, y: 0, w: 400, h: 400 });
+  world.addStatic({ x: 193, y: 194, w: 14, h: 7 }, 'tree');
+  const r = rnd();
+  const { landingMin: min, landingMax: max } = FRUIT_TUNING;
+  for (const count of [3, 4, 5]) {
+    for (const fox of [{ x: 187, y: 201 }, { x: 213, y: 201 }]) {
+      let left = 0;
+      let right = 0;
+      for (let n = 0; n < 300; n++) {
+        const spots = landingSpots(world, PIP.motor.hitbox, { x: 200, y: 197.5 }, count, r, [], [fox], min, max);
+        assert.equal(spots.length, count);
+        const l = spots.filter((s) => s.x < 200).length;
+        const rr = spots.filter((s) => s.x > 200).length;
+        assert.ok(l >= 1 && rr >= 1, 'some on each side every time');
+        left += l;
+        right += rr;
+      }
+      assert.ok(Math.abs(left - right) < (left + right) * 0.08, `${count} fruit, fox at ${fox.x}: ${left} left, ${right} right`);
+    }
+  }
 });

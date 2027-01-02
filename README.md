@@ -40,9 +40,11 @@ npm run dev        # http://localhost:5173
   Hard. It changes how fast guards are, how far they see and how long they keep chasing. Online, the
   host's choice counts. Choices are remembered in the browser.
 - **Sound:** the speaker button or the M key switches the sound effects off and on. This is remembered too.
+- **Menu during a round:** the button next to the speaker, or Esc, offers **Keep playing** and **Main menu**.
+  On one screen the game pauses meanwhile; an online round goes on. If the host leaves, the room closes.
 - **After a round:** play again with the same foxes, or go back to the menu.
 - **Shaking:** stand next to a fruit tree's trunk and press your shake button. The fox grabs the nearer
-  side of the trunk and all its fruit falls. Trees without fruit can't be shaken.
+  side of the trunk and all its fruit falls, spread evenly around the front and sides of the tree. Trees without fruit can't be shaken.
 - **Great trees:** with two or more foxes, four huge trees bear 8 to 10 fruit each, but need two foxes, one on each side. The
   first to press struggles and calls for help until the second presses on the other side; then all the
   fruit falls at once. Walking away lets go. If the struggling fox is out of your view, its **HELP!** label

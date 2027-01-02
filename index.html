@@ -13,12 +13,13 @@
       <div class="controls" role="note" aria-label="Controls">
         <div class="row"><span class="who p1">P1</span><span class="key">WASD</span><span class="plus">+</span><span class="key">Space</span><span class="who p2">P2</span><span class="key">↑←↓→</span><span class="plus">+</span><span class="key">Enter</span></div>
         <div class="row"><span class="who p3">P3</span><span class="key">IJKL</span><span class="plus">+</span><span class="key">O</span><span class="who p4">P4</span><span class="key">Num 8456</span><span class="plus">+</span><span class="key">0</span><span class="key">Gamepad</span></div>
-        <div class="row"><span class="key">M</span><span>Sound on / off</span></div>
+        <div class="row"><span class="key">M</span><span>Sound on / off</span><span class="key">Esc</span><span>Menu</span></div>
       </div>
     </div>
     <button id="sound" type="button" tabindex="-1" aria-label="Mute sound" aria-pressed="false" title="Sound (M)">
       <img id="sound-on" src="/assets/sound_on.png" alt="" /><img id="sound-off" src="/assets/sound_off.png" alt="" hidden />
     </button>
+    <button id="menu-button" type="button" tabindex="-1" aria-label="Menu" title="Menu (Esc)" hidden><img src="/assets/menu.png" alt="" /></button>
     <div id="touch" hidden>
       <div id="stick" role="application" aria-label="Move your fox"><div id="stick-knob"></div></div>
       <button id="action" type="button" tabindex="-1" aria-label="No action">
@@ -79,6 +80,12 @@
         <button id="lobby-difficulty" class="button" type="button">Difficulty: <span id="lobby-difficulty-state" aria-live="polite">Normal</span></button>
         <button id="lobby-start" class="button" type="button">Start game</button>
         <button id="lobby-leave" class="button" type="button">Leave room</button>
+      </div>
+      <div id="menu-pause" class="screen card" role="dialog" aria-labelledby="pause-title" aria-describedby="pause-note" hidden>
+        <h2 id="pause-title">Paused</h2>
+        <p id="pause-note"></p>
+        <button id="resume" class="button" type="button">Keep playing</button>
+        <button id="pause-to-menu" class="button" type="button">Main menu</button>
       </div>
       <div id="menu-result" class="screen card" role="dialog" aria-labelledby="result-title" aria-describedby="result-message" hidden>
         <h2 id="result-title"></h2>

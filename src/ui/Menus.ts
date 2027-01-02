@@ -10,14 +10,16 @@ import { CODE_LENGTH, MAX_MEMBERS } from '../online/relayProtocol.ts';
 import { PLAYER_COLORS } from '../players/playerColors.ts';
 import { byId } from './dom.ts';
 
-export type MenuScreen = 'title' | 'settings' | 'foxes' | 'mine' | 'online' | 'lobby' | 'result';
-const SCREENS: readonly MenuScreen[] = ['title', 'settings', 'foxes', 'mine', 'online', 'lobby', 'result'];
+export type MenuScreen = 'title' | 'settings' | 'foxes' | 'mine' | 'online' | 'lobby' | 'pause' | 'result';
+const SCREENS: readonly MenuScreen[] = ['title', 'settings', 'foxes', 'mine', 'online', 'lobby', 'pause', 'result'];
 
 export interface MenuActions {
   /** Start a new game with this many foxes; `mine` (from 0) gets the on-screen stick on a phone. */
   start(foxes: number, mine: number): void;
   playAgain(): void;
   toTitle(): void;
+  /** Close the in-game menu. */
+  resume(): void;
   settingsChanged(settings: Settings): void;
   createRoom(): void;
   joinRoom(code: string): void;
@@ -64,6 +66,8 @@ export class Menus {
     on('foxes-back', () => this.show('title'));
     on('play-again', () => actions.playAgain());
     on('to-menu', () => actions.toTitle());
+    on('resume', () => actions.resume());
+    on('pause-to-menu', () => actions.toTitle());
     for (const b of byId('fox-counts').querySelectorAll('button')) {
       b.onclick = () => {
         const foxes = Number(b.value);
@@ -129,7 +133,7 @@ export class Menus {
     for (const s of SCREENS) byId(`menu-${s}`).hidden = s !== screen;
     byId('menu').hidden = false;
     // The title screen has its own large logo.
-    document.body.classList.toggle('in-menu', screen !== 'result');
+    document.body.classList.toggle('in-menu', screen !== 'result' && screen !== 'pause');
     this.controls()[0]?.focus();
   }
 
@@ -199,6 +203,17 @@ export class Menus {
       const again = buttons[Number(focused)];
       (again.disabled ? main : again).focus();
     }
+  }
+
+  /** The menu during a round. Online, the game goes on behind it. */
+  showPause(online: 'host' | 'guest' | null): void {
+    byId('pause-title').textContent = online ? 'Menu' : 'Paused';
+    byId('pause-note').textContent = {
+      none: 'Going to the main menu ends this round.',
+      guest: 'The game goes on while this is open. Going to the main menu leaves the room.',
+      host: 'The game goes on while this is open. Going to the main menu closes the room for everyone.',
+    }[online ?? 'none'];
+    this.show('pause');
   }
 
   showResult(r: RoundResult): void {

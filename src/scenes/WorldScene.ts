@@ -29,6 +29,7 @@ import { byId } from '../ui/dom.ts';
 import { type Insets, edgeMarker } from '../ui/edgeMarker.ts';
 import { type FoxHint, FoxHints } from '../ui/FoxHints.ts';
 import { Menus } from '../ui/Menus.ts';
+import { setUpMenuButton } from '../ui/MenuButton.ts';
 import { setUpSoundButton } from '../ui/SoundButton.ts';
 import { AmbientLife } from '../world/AmbientLife.ts';
 import { DebugOverlay } from '../world/DebugOverlay.ts';
@@ -80,6 +81,8 @@ export class WorldScene extends Phaser.Scene {
   private guards!: GuardSquad;
   private nav!: NavGrid;
   private inMenu = true;
+  /** Is the menu open during a round? */
+  private paused = false;
   /** Set while in an online room. */
   private online: OnlineGame | null = null;
   private tour!: ScenicPath;
@@ -138,6 +141,7 @@ export class WorldScene extends Phaser.Scene {
       start: (foxes, mine) => this.startGame(foxes, mine),
       playAgain: () => this.playAgain(),
       toTitle: () => this.toTitle(),
+      resume: () => this.closePause(),
       settingsChanged: (settings) => {
         saveSettings(settings);
         this.online?.shareDifficulty(settings.difficulty);
@@ -154,6 +158,10 @@ export class WorldScene extends Phaser.Scene {
       if ((e.target as HTMLElement).closest('button')) this.sounds.play('click');
     });
     setUpSoundButton(this.settings, this.sounds);
+    setUpMenuButton(
+      () => this.openPause(),
+      () => (this.paused ? this.closePause() : this.openPause()),
+    );
 
     const params = new URLSearchParams(window.location.search);
     if (params.has('debug')) this.debug = new DebugOverlay(this, this.collision);
@@ -165,7 +173,11 @@ export class WorldScene extends Phaser.Scene {
     const dt = Math.min(deltaMs / 1000, MAX_FRAME_DT);
 
     this.players.poll();
-    if (this.inMenu) this.updateMenu(dt);
+    const wasPaused = this.paused;
+    // First, and for this frame only: what closes the menu must not also shake a tree or press the next menu.
+    if (wasPaused) this.useMenuInput();
+    if (wasPaused && (this.inMenu || !this.online)) this.cameraController.update(0);
+    else if (this.inMenu) this.updateMenu(dt);
     else if (this.round.over) this.updateResult(dt);
     else if (this.online && !this.online.room.isHost) this.updateGuestRound(dt);
     else this.updateRound(dt);
@@ -175,6 +187,44 @@ export class WorldScene extends Phaser.Scene {
     this.debug?.drawHitboxes(
       [...this.players.players, ...this.guards.guards].map((c) => c.character.motor.hitboxAt()),
     );
+  }
+
+  /** The menu during a round. Alone or on one screen everything stops; an online round goes on without us. */
+  private openPause(): void {
+    if (this.inMenu || this.round.over || this.paused) return;
+    this.paused = true;
+    byId('menu-button').hidden = true;
+    this.players.touch.setVisible(false);
+    if (this.online) this.players.setListening(false);
+    else this.freeze(true);
+    this.menus.showPause(this.online ? (this.online.room.isHost ? 'host' : 'guest') : null);
+  }
+
+  private closePause(): void {
+    if (!this.paused) return;
+    this.leavePause();
+    this.menus.hide();
+    byId('menu-button').hidden = false;
+    this.players.touch.setVisible(true);
+  }
+
+  private leavePause(): void {
+    if (!this.paused) return;
+    this.paused = false;
+    this.freeze(false);
+    this.players.setListening(true);
+  }
+
+  /** Stop or continue everything that moves by itself: walking on the spot, falling fruit. */
+  private freeze(still: boolean): void {
+    this.time.paused = still;
+    if (still) {
+      this.anims.pauseAll();
+      this.tweens.pauseAll();
+    } else {
+      this.anims.resumeAll();
+      this.tweens.resumeAll();
+    }
   }
 
   private updateRound(dt: number): void {
@@ -330,6 +380,8 @@ export class WorldScene extends Phaser.Scene {
   private endRound(): void {
     const { players, round, guards } = this;
     if (!round.outcome) return;
+    this.leavePause();
+    byId('menu-button').hidden = true;
     players.halt();
     players.touch.setVisible(false);
     guards.halt();
@@ -385,8 +437,10 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private beginRound(guards: number): void {
+    this.leavePause();
     this.inMenu = false;
     this.menus.hide();
+    byId('menu-button').hidden = false;
     this.players.touch.setVisible(true);
     this.round.restart();
     this.guardsHeld = false;
@@ -406,7 +460,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private toTitle(): void {
-    if (this.inMenu || !this.round.over) return;
+    if (this.inMenu || !(this.round.over || this.paused)) return;
     if (this.online) {
       this.online.room.leave();
       this.online = null;
@@ -417,7 +471,9 @@ export class WorldScene extends Phaser.Scene {
 
   /** Empty the orchard and go back to the panning view. */
   private clearGame(): void {
+    this.leavePause();
     this.inMenu = true;
+    byId('menu-button').hidden = true;
     this.players.touch.setVisible(false);
     this.hints.show([]);
     byId('net-status').hidden = true;

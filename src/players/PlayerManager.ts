@@ -85,6 +85,7 @@ export class PlayerManager {
   private readonly pads = new Map<number, GamepadControls>();
   private polled: PlayerControls[] = [];
   private sharedScreen = true;
+  private listening = true;
   private spread: Spread = { w: Infinity, h: Infinity };
 
   constructor(scene: Phaser.Scene, world: CollisionWorld, spawnPoints: readonly Vec2[]) {
@@ -216,6 +217,12 @@ export class PlayerManager {
     };
   }
 
+  /** While someone has the menu open online, the foxes on this computer ignore their controls. */
+  setListening(listening: boolean): void {
+    this.listening = listening;
+    for (const p of this.players) if (!p.remote) p.character.setMovementSource(listening ? p.controls : null);
+  }
+
   /** Everyone stands still. */
   halt(): void {
     for (const p of this.players) {
@@ -263,7 +270,8 @@ export class PlayerManager {
    * their action button this frame.
    */
   update(dt: number): LocalPlayer[] {
-    for (const c of this.polled) if (c.isConnected() && c.anyPressed()) this.claim(c);
+    const { listening } = this;
+    for (const c of this.polled) if (listening && c.isConnected() && c.anyPressed()) this.claim(c);
     for (const p of this.players) {
       p.stunned = Math.max(0, p.stunned - dt);
       p.immune = Math.max(0, p.immune - dt);
@@ -306,7 +314,7 @@ export class PlayerManager {
 
     for (const p of this.players) p.remote?.update(dt);
 
-    return this.players.filter((p) => p.stunned === 0 && p.controls?.isConnected() && p.controls.actionPressed());
+    return this.players.filter((p) => listening && p.stunned === 0 && p.controls?.isConnected() && p.controls.actionPressed());
   }
 
   /** Fruit gathered by everyone this round. */

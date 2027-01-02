@@ -30,7 +30,7 @@ import {
 import { FruitTreeState } from './FruitTreeState.ts';
 import type { FruitRows, LooseRow } from '../online/gameProtocol.ts';
 import { scatterSpots } from './scatter.ts';
-import { findLandingSpot } from './landing.ts';
+import { landingSpots } from './landing.ts';
 
 /** How long a guest waits for the host before trying the same fruit again (ms). */
 const ASK_MS = 600;
@@ -209,27 +209,17 @@ export class FruitSystem {
     if (!tree.state.canShake || !tree.state.hangingCount) return 0;
     const room = FRUIT_TUNING.maxGroundFruit - this.ground.length - this.falling.size;
     // Only take fruit off the tree if it has somewhere to land.
-    const landings: Vec2[] = [];
-    const taken = this.ground.map((g) => ({ x: g.x, y: g.y }));
-    const find = (occupied: readonly Vec2[]) =>
-      findLandingSpot(
-        this.world,
-        this.standBox,
-        tree.trunk.x,
-        tree.trunk.y,
-        this.random,
-        occupied,
-        characters,
-        FRUIT_TUNING.landingClearance,
-        60,
-        tree.great ? FRUIT_TUNING.greatLandingMin : undefined,
-        tree.great ? FRUIT_TUNING.greatLandingMax : undefined,
-      );
-    for (let k = 0; k < Math.min(tree.state.hangingCount, Math.max(0, room)); k++) {
-      // On crowded ground, fruit may land on top of other fruit.
-      const spot = find([...taken, ...landings]) ?? find([]);
-      if (spot) landings.push(spot);
-    }
+    const landings = landingSpots(
+      this.world,
+      this.standBox,
+      tree.trunk,
+      Math.min(tree.state.hangingCount, Math.max(0, room)),
+      this.random,
+      this.ground,
+      characters,
+      tree.great ? FRUIT_TUNING.greatLandingMin : FRUIT_TUNING.landingMin,
+      tree.great ? FRUIT_TUNING.greatLandingMax : FRUIT_TUNING.landingMax,
+    );
     const dropped = tree.state.shake(this.random, landings.length);
     dropped.forEach((spotIndex, k) => {
       const img = tree.hanging[spotIndex];

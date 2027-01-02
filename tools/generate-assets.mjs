@@ -17,7 +17,7 @@ import { buildFoxSheet } from './pixel/fox.mjs';
 import { buildBasketSheet } from './pixel/basket.mjs';
 import { buildTiredSheet } from './pixel/tired.mjs';
 import { buildGuardSheet } from './pixel/guard.mjs';
-import { buildUiSprites, soundIcon } from './pixel/ui.mjs';
+import { buildUiSprites, menuIcon, soundIcon } from './pixel/ui.mjs';
 import { PLAYER_COLORS } from './pixel/palette.mjs';
 import { buildLogo } from './pixel/logo.mjs';
 
@@ -75,7 +75,7 @@ const guard = buildGuardSheet();
 save('guard.png', guard);
 preview('guard.png', guard, 6);
 
-for (const [name, icon] of [['action_shake.png', shakeIcon()], ['action_pickup.png', pickUpIcon()], ['action_drop.png', dropIcon()], ['sound_on.png', soundIcon(true)], ['sound_off.png', soundIcon(false)]]) {
+for (const [name, icon] of [['action_shake.png', shakeIcon()], ['action_pickup.png', pickUpIcon()], ['action_drop.png', dropIcon()], ['menu.png', menuIcon()], ['sound_on.png', soundIcon(true)], ['sound_off.png', soundIcon(false)]]) {
   save(name, icon);
   preview(name, icon, 8, '#4b5a42');
 }

@@ -141,7 +141,7 @@ export const FRUIT_TUNING = {
   landingClearance: 14,
   /** Ground fruit lands this far (px) from the trunk. */
   landingMin: 14,
-  landingMax: 32,
+  landingMax: 38,
   greatLandingMin: 20,
   greatLandingMax: 54,
   /** Seconds a falling fruit takes to reach the ground. */

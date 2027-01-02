@@ -166,7 +166,8 @@ body {
 }
 
 /* Under the corner logo, above menus and the game alike. */
-#sound {
+#sound,
+#menu-button {
   touch-action: manipulation;
   position: fixed;
   z-index: 1;
@@ -182,15 +183,21 @@ body {
   cursor: pointer;
 }
 
-#sound:hover {
+#sound:hover,
+#menu-button:hover {
   background: #2b1d2e;
 }
 
-#sound img {
+#sound img,
+#menu-button img {
   width: 32px;
   height: 32px;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
+}
+
+#menu-button {
+  left: 64px;
 }
 
 #net-status {
