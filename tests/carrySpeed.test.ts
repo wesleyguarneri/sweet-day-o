@@ -35,6 +35,6 @@ test('the basket looks fuller exactly when the fox gets slower', () => {
   assert.deepEqual([0, 1, 9, 10, 24, 25, 39, 40, 150].map(basketLevel), [0, 1, 1, 2, 2, 3, 3, 4, 4]);
 });
 
-test('a fox looks more tired each time it gets slower', () => {
-  assert.deepEqual([0, 9, 10, 24, 25, 39, 40, 150].map(tiredLevel), [0, 0, 1, 1, 2, 2, 3, 3]);
+test('a fox pants and blushes as it gets slower, and is red in the face from 35 fruit', () => {
+  assert.deepEqual([0, 9, 10, 24, 25, 34, 35, 40, 150].map(tiredLevel), [0, 0, 1, 1, 2, 2, 3, 3, 3]);
 });

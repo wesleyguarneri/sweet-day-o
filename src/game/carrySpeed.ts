@@ -30,7 +30,10 @@ export function basketLevel(carried: number): number {
   return carried === 0 ? 0 : speedStage(carried) + 1;
 }
 
-/** How worn out a fox looks: 0 = fresh, then one step each time its load slows it down. */
+/** From this much fruit a fox's whole face is red: a little before its last slowdown. */
+export const RED_FACE_FROM = 35;
+
+/** How worn out a fox looks: 0 = fresh, 1 = panting, 2 = red cheeks (each as its load slows it down), 3 = red in the face. */
 export function tiredLevel(carried: number): number {
-  return speedStage(carried);
+  return carried >= RED_FACE_FROM ? 3 : speedStage(carried);
 }
