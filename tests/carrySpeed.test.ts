@@ -4,7 +4,7 @@ import { CharacterMotor } from '../src/characters/CharacterMotor.ts';
 import { PIP } from '../src/characters/characterDefs.ts';
 import { CollisionWorld } from '../src/collision/CollisionWorld.ts';
 import { SPEED_STAGES, basketLevel, carrySpeed, tiredLevel, speedStage } from '../src/game/carrySpeed.ts';
-import { GUARD_TUNING } from '../src/guards/guardTuning.ts';
+import { GUARD_ABILITY, GUARD_TUNING } from '../src/guards/guardTuning.ts';
 
 test('foxes have four speeds, slower the more they carry', () => {
   assert.equal(SPEED_STAGES.length, 4);
@@ -14,9 +14,11 @@ test('foxes have four speeds, slower the more they carry', () => {
   assert.equal(new Set(scales).size, 4);
 });
 
-test('a fully loaded fox still outruns a guard, unless it dashes', () => {
+test('a fully loaded fox outruns a guard on Normal, unless it dashes; on Hard it is a little too slow', () => {
   const slowest = PIP.motor.speed * carrySpeed(1000);
-  assert.ok(slowest > GUARD_TUNING.chaseSpeed && slowest < GUARD_TUNING.dashSpeed);
+  assert.ok(slowest > GUARD_ABILITY.normal.chaseSpeed && slowest < GUARD_ABILITY.normal.dashSpeed);
+  // On Hard a full basket is a real risk, but only just.
+  assert.ok(slowest < GUARD_TUNING.chaseSpeed && slowest > GUARD_TUNING.chaseSpeed * 0.97);
 });
 
 test('the load changes how far a fox really gets', () => {
