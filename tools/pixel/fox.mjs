@@ -2,7 +2,8 @@
 // The fox is 16x20, drawn inside 24x22 frames so its tail, scarf and ears have
 // room to move. Spritesheet: 8 columns (idle 0-3, walk 0-3) x 4 rows
 // (down, up, left, right), then two rows (left, right) of shaking a tree 0-3
-// and struggling with one that won't budge 0-3. Mirrored in src/characters/characterDefs.ts.
+// and struggling with one that won't budge 0-3, then idle and walk again for the
+// diagonals (down-left, down-right, up-left, up-right). Mirrored in src/characters/characterDefs.ts.
 
 import { Img } from './canvas.mjs';
 
@@ -11,7 +12,11 @@ export const FRAME_H = 22;
 /** Where the 16x20 drawing sits inside its frame. */
 export const PAD_X = 4;
 export const PAD_Y = 2;
-export const DIRECTIONS = ['down', 'up', 'left', 'right'];
+/** Rows of the fox, basket and tired sheets. */
+export const ROWS = 10;
+/** Rows with a fox at a trunk, and rows that are the next one mirrored. */
+export const isEffortRow = (row) => row === 4 || row === 5;
+export const isMirroredRow = (row) => row >= 2 && row % 2 === 0;
 
 export const SCARF_TEAL = { s: '#3cc0b4', S: '#238a86' };
 
@@ -135,9 +140,64 @@ const SIDE_TAIL = [
 const SIDE_TAIL_Y = 10;
 const SIDE_EYES = { rows: [6, 7], cols: [10, 11] };
 
+// Three-quarter views, facing right.
+export const DOWN_RIGHT_BODY = [
+  '...oo......oo...',
+  '..oOOo....oOOo..',
+  '..oOpOo..oOpOo..',
+  '..oOppOooOOpOo..',
+  '..oOOOOhhhOOOo..',
+  '.oOOOOOOOOOOOo..',
+  '.oOOOOwkOOOwkOo.',
+  '.oOOOOkkOOOkkOo.',
+  '.oOOOcccOOkkcco.',
+  '..oOOcpccccccpo.',
+  '...oCcccccccoo..',
+  '..osssssssssso..',
+  '..oOOSsOcccOOo..',
+  '.orOOSSOccccOo..',
+  '.orOOOOOccccOo..',
+  '.obrOOOOcccOro..',
+  '..ooOOOOOOOoo...',
+];
+const DOWN_RIGHT_EYES = { rows: [6, 7], cols: [6, 7, 11, 12] };
+
+const UP_RIGHT_BODY = [
+  '....oo.....oo...',
+  '...oOOo...oOOo..',
+  '...oOrOo.oOrOo..',
+  '...oOrrOoOrrOo..',
+  '..oOOOOhhhOOOo..',
+  '..oOOOOOhhOOOo..',
+  '.oOOOOOOOOOOOo..',
+  '.oOOOOOOOOOOkOo.',
+  '.oOOOOOOOOOOcco.',
+  '..oOOOOOOOOcccko',
+  '..orrOOOOOOrcoo.',
+  '..osssssssssso..',
+  '..oOOOOOSsOOOo..',
+  '.orOOOOOSSOOro..',
+  '.orOOOOOOOOOro..',
+  '.obrOOOOOOOrbo..',
+  '..ooOOOOOOOoo...',
+];
+
+/** What each view is drawn from: body, eyes to blink with and feet. */
+const VIEWS = {
+  down: { body: DOWN_BODY, eyes: DOWN_EYES, feet: [3, 9] },
+  up: { body: UP_BODY, eyes: null, feet: [3, 9] },
+  right: { body: SIDE_BODY, eyes: SIDE_EYES, feet: [4, 9] },
+  'down-right': { body: DOWN_RIGHT_BODY, eyes: DOWN_RIGHT_EYES, feet: [3, 8] },
+  'up-right': { body: UP_RIGHT_BODY, eyes: null, feet: [3, 8] },
+};
+for (const [name, { body }] of Object.entries(VIEWS)) {
+  if (body.length !== 17 || body.some((r) => r.length !== 16)) throw new Error(`fox ${name} art has the wrong size`);
+}
+
 // Scarf: a thick wrap round the neck (from row 10) with a loose end that moves.
 const SCARF_Y = 10;
 const WRAP_FRONT = ['..ottsssssssSo..', '.osttssssssssSo.', '.oSSSSSSSSSSSSo.'];
+const WRAP_DIAGONAL = ['..ottssssssSo...', '.osttsssssssSo..', '.oSSSSSSSSSSSo..'];
 const WRAP_SIDE = ['....ottssssSo...', '....osttsssSo...', '....oSSSSSSSo...'];
 const END_FRONT = ['osssSo', 'otssSo', 'osssSo', 'oSoSSo', '.o.oo.'];
 const END_SIDE_HANGING = ['.ooo', 'osss', 'otsS', 'osSo', 'oSo.', '.o..'];
@@ -152,6 +212,13 @@ function drawScarf(img, ox, oy, dir, mode, f, pal) {
     img.paint(WRAP_SIDE, pal, ox, y);
     return;
   }
+  if (dir.endsWith('-right')) {
+    const up = dir === 'up-right';
+    if (mode === 'walk') img.paint(END_SIDE_FLYING, pal, ox - 3, y + (f % 2 ? -1 : 0) + (up ? 1 : 0));
+    else img.paint(END_FRONT, pal, ox + (up ? 6 : 3), y + 2);
+    img.paint(WRAP_DIAGONAL, pal, ox, y);
+    return;
+  }
   const sway = mode === 'walk' ? [1, 0, -1, 0][f] : 0;
   img.paint(END_FRONT, pal, ox + (dir === 'down' ? 3 : 8) + sway, y + 2);
   img.paint(WRAP_FRONT, pal, ox, y);
@@ -159,8 +226,8 @@ function drawScarf(img, ox, oy, dir, mode, f, pal) {
 
 /** Shoulder straps of the basket (the basket itself is drawn in basket.mjs). */
 function drawStraps(img, ox, oy, dir, pal) {
-  if (dir === 'up') return; // hidden behind the basket
-  for (const x of dir === 'down' ? [3, 12] : [6]) img.vline(ox + x, oy + 12, oy + 15, pal.b);
+  if (dir.startsWith('up')) return; // hidden behind the basket
+  for (const x of { down: [3, 12], right: [6], 'down-right': [4, 11] }[dir]) img.vline(ox + x, oy + 12, oy + 15, pal.b);
 }
 
 // --- frame composition --------------------------------------------------------
@@ -192,16 +259,9 @@ function drawFoot(img, x, y, kind, pal) {
   img.paint(['obbo', '.oo.'], pal, x, y);
 }
 
-// For front/back: foot x positions. For side: back leg and front leg.
-const FEET = {
-  down: [3, 9],
-  up: [3, 9],
-  side: [4, 9],
-};
-
 /**
  * Compose one frame.
- * @param dir 'down' | 'up' | 'right'
+ * @param dir 'down' | 'up' | 'right' | 'down-right' | 'up-right'
  * @param mode 'idle' | 'walk'
  * @param f frame index 0..3
  */
@@ -210,14 +270,17 @@ function composeFrame(img, ox, oy, dir, mode, f, pal) {
   let bodyDy = 0;
   let tailDx = 0;
   let feet;
-  const [a, b] = dir === 'right' ? FEET.side : FEET[dir];
+  const view = VIEWS[dir];
+  const [a, b] = view.feet;
+  const diagonal = dir.endsWith('-right');
+  const tailBehind = dir === 'right' || diagonal;
 
   if (mode === 'idle') {
     feet = [
       [a, 'ground'],
       [b, 'ground'],
     ];
-    tailDx = f === 1 || f === 2 ? (dir === 'right' ? -1 : 1) : 0;
+    tailDx = f === 1 || f === 2 ? (tailBehind ? -1 : 1) : 0;
   } else {
     // walk cycle: step, pass (raised), opposite step, pass (raised)
     if (f === 1 || f === 3) {
@@ -232,24 +295,27 @@ function composeFrame(img, ox, oy, dir, mode, f, pal) {
         [a - s, 'ground'],
         [b + s, 'ground'],
       ];
+    } else if (diagonal) {
+      // A short stride, and the trailing foot leaves the ground.
+      feet = f === 0 ? [[a - 1, 'lift'], [b + 1, 'ground']] : [[a + 1, 'ground'], [b - 1, 'lift']];
     } else {
       feet = f === 0 ? [[a, 'ground'], [b, 'lift']] : [[a, 'lift'], [b, 'ground']];
     }
     tailDx = f === 0 ? 1 : f === 2 ? -1 : 0;
-    if (dir === 'right') tailDx = f === 0 ? -1 : f === 2 ? 1 : 0;
+    if (tailBehind) tailDx = f === 0 ? -1 : f === 2 ? 1 : 0;
   }
 
   // Feet first (body overlaps their top).
   for (const [x, kind] of feet) drawFoot(img, ox + x, oy + 17, kind, pal);
 
-  let body = dir === 'down' ? DOWN_BODY : dir === 'up' ? UP_BODY : SIDE_BODY;
-  if (mode === 'idle' && f === 3 && dir === 'down') body = blink(body, DOWN_EYES);
-  if (mode === 'idle' && f === 3 && dir === 'right') body = blink(body, SIDE_EYES);
+  const body = mode === 'idle' && f === 3 && view.eyes ? blink(view.body, view.eyes) : view.body;
   // Idle "breath": the head dips by a pixel on frame 1.
   const headDip = mode === 'idle' && f === 1 ? 1 : 0;
 
   if (dir === 'down') img.paint(DOWN_TAIL, pal, ox + tailDx, oy + DOWN_TAIL_Y + bodyDy);
   if (dir === 'right') img.paint(SIDE_TAIL, pal, ox + tailDx, oy + SIDE_TAIL_Y + bodyDy);
+
+  if (dir === 'down-right') img.paint(SIDE_TAIL, pal, ox - 2 + tailDx, oy + SIDE_TAIL_Y - 1 + bodyDy);
 
   // Body (rows 11+) then head (rows 0-10) so a dipping head overlaps the scarf.
   img.paint(body.slice(11), pal, ox, oy + 11 + bodyDy);
@@ -257,6 +323,7 @@ function composeFrame(img, ox, oy, dir, mode, f, pal) {
 
   drawStraps(img, ox, oy + bodyDy, dir, pal);
   if (dir === 'up') img.paint(UP_TAIL, pal, ox + tailDx, oy + UP_TAIL_Y + bodyDy);
+  if (dir === 'up-right') img.paint(UP_TAIL, pal, ox - 3 + tailDx, oy + UP_TAIL_Y + bodyDy);
   drawScarf(img, ox, oy + bodyDy, dir, mode, f, pal);
 }
 
@@ -271,7 +338,7 @@ export function effortPose(mode, f) {
 /** How far the head is from its usual place in a frame of the sheet (see composeFrame and composeEffort). */
 export function headOffset(row, i) {
   const f = i % 4;
-  if (row >= 4) {
+  if (isEffortRow(row)) {
     const { lean, dip } = effortPose(i < 4 ? 'shake' : 'heave', f);
     return { dx: lean, dy: dip };
   }
@@ -286,7 +353,7 @@ function composeEffort(img, ox, oy, mode, f, pal) {
   drawShadow(img, ox, oy);
   const heave = mode === 'heave';
   const { lean, dip } = effortPose(mode, f);
-  const [back, front] = FEET.side;
+  const [back, front] = VIEWS.right.feet;
   // Feet brace behind the body; while heaving the back one scrabbles.
   drawFoot(img, ox + back - 2 - (heave && f === 2 ? 1 : 0), oy + 17, heave && f === 3 ? 'lift' : 'ground', pal);
   drawFoot(img, ox + front - 1, oy + 17, dip < 0 ? 'long' : 'ground', pal);
@@ -312,7 +379,7 @@ export function foxFace() {
 
 export function buildFoxSheet(scarf = SCARF_TEAL) {
   const pal = palette(scarf);
-  const sheet = new Img(FRAME_W * 8, FRAME_H * 6);
+  const sheet = new Img(FRAME_W * 8, FRAME_H * ROWS);
   for (let i = 0; i < 8; i++) {
     const mode = i < 4 ? 'idle' : 'walk';
     const put = (dir, row, flipX = false) => {
@@ -325,6 +392,10 @@ export function buildFoxSheet(scarf = SCARF_TEAL) {
     put('up', 1);
     put('right', 2, true); // left is right, mirrored
     put('right', 3);
+    put('down-right', 6, true);
+    put('down-right', 7);
+    put('up-right', 8, true);
+    put('up-right', 9);
     for (const row of [4, 5]) {
       const frame = new Img(FRAME_W, FRAME_H);
       composeEffort(frame, PAD_X, PAD_Y, i < 4 ? 'shake' : 'heave', i % 4, pal);

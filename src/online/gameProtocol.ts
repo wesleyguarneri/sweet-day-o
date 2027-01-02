@@ -7,11 +7,11 @@
 
 import type { Effort } from '../characters/CharacterMotor.ts';
 import { DIFFICULTIES, type Difficulty } from '../guards/guardTuning.ts';
-import type { Direction } from '../characters/movement.ts';
+import { DIRECTIONS, type Direction } from '../characters/movement.ts';
 
 import { MAX_MEMBERS } from './relayProtocol.ts';
 
-export const FACINGS: readonly Direction[] = ['down', 'up', 'left', 'right'];
+export const FACINGS: readonly Direction[] = DIRECTIONS;
 
 export interface Pose {
   x: number;

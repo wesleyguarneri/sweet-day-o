@@ -43,7 +43,7 @@ test('stops and reports idle when blocked or released', () => {
 test('8 directions all move and face sensibly', () => {
   const dirs: [number, number, string[]][] = [
     [0, -1, ['up']], [0, 1, ['down']], [-1, 0, ['left']], [1, 0, ['right']],
-    [1, -1, ['right', 'up']], [-1, -1, ['left', 'up']], [1, 1, ['right', 'down']], [-1, 1, ['left', 'down']],
+    [1, -1, ['up-right']], [-1, -1, ['up-left']], [1, 1, ['down-right']], [-1, 1, ['down-left']],
   ];
   for (const [x, y, faces] of dirs) {
     const m = run(x, y, 0.5, 60);
@@ -51,4 +51,19 @@ test('8 directions all move and face sensibly', () => {
     assert.ok(faces.includes(m.facing), `${x},${y} → ${m.facing}`);
     assert.ok(m.moving);
   }
+});
+
+test('letting go of two keys a moment apart keeps the diagonal; walking on straightens up', () => {
+  const m = new CharacterMotor(new CollisionWorld({ x: 0, y: 0, w: 500, h: 500 }), PIP.motor, 200, 200);
+  const run = (x: number, y: number, frames: number) => {
+    for (let i = 0; i < frames; i++) m.step(x, y, 1 / 60);
+  };
+  run(1, 1, 10);
+  run(1, 0, 3);
+  run(0, 0, 10);
+  assert.equal(m.facing, 'down-right');
+  run(1, 0, 8);
+  assert.equal(m.facing, 'right');
+  run(-1, 0, 1);
+  assert.equal(m.facing, 'left', 'every other turn is immediate');
 });

@@ -5,7 +5,7 @@
 import type { CollisionWorld } from '../collision/CollisionWorld.ts';
 import { type Rect, type Vec2, contains } from '../collision/geometry.ts';
 import { clipToLeash } from '../players/groupLeash.ts';
-import { type Direction, approach, facingFor, normalizeIntent } from './movement.ts';
+import { type Direction, approach, facingFor, isPartOf, normalizeIntent } from './movement.ts';
 
 export interface MotorConfig {
   /** Top speed in px/s. */
@@ -31,6 +31,8 @@ export interface MotorState {
   effort: Effort | null;
 }
 
+/** How long a character keeps facing diagonally once only one of the two directions is held. */
+const STRAIGHTEN_SECONDS = 0.07;
 /** Below this speed (px/s) a character counts as standing still. */
 const MOVING_EPSILON = 4;
 
@@ -42,6 +44,8 @@ export class CharacterMotor {
   facing: Direction = 'down';
   moving = false;
   effort: Effort | null = null;
+  /** How long (s) it has been moving straight while still facing diagonally. */
+  private straightFor = 0;
   /** Multiplies the top speed (see game/carrySpeed.ts). */
   speedScale = 1;
   readonly config: MotorConfig;
@@ -99,7 +103,16 @@ export class CharacterMotor {
     const actualSpeed = dt > 0 ? Math.hypot(result.dx, result.dy) / dt : 0;
     // Face where the player is *trying* to go — feels responsive even when
     // pushing against a wall.
-    if (hasInput) this.facing = facingFor(intent.x, intent.y, this.facing);
+    if (hasInput) {
+      const facing = facingFor(intent.x, intent.y, this.facing);
+      // Two keys are never let go at quite the same moment: wait before turning
+      // from a diagonal to one of its halves, so stopping keeps the diagonal.
+      this.straightFor = isPartOf(facing, this.facing) ? this.straightFor + dt : 0;
+      if (this.straightFor === 0 || this.straightFor > STRAIGHTEN_SECONDS) {
+        this.facing = facing;
+        this.straightFor = 0;
+      }
+    } else this.straightFor = 0;
     this.moving = hasInput && actualSpeed > MOVING_EPSILON;
   }
 

@@ -34,6 +34,9 @@ export class Character {
   private face: Phaser.GameObjects.Image | null = null;
   private tired = 0;
   private puffIn = 0;
+  private puffs = 0;
+  /** How much longer the tongue hangs out (s). */
+  private tongueFor = 0;
 
   constructor(scene: Phaser.Scene, def: CharacterDef, world: CollisionWorld, x: number, y: number) {
     this.def = def;
@@ -107,6 +110,7 @@ export class Character {
       this.face.setOrigin(this.def.anchor.x / this.def.frameWidth, this.def.anchor.y / this.def.frameHeight);
     }
     if (level > this.tired) this.puffIn = 0;
+    if (level === 0) this.tongueFor = this.puffs = 0;
     this.tired = level;
     this.syncOverlays();
   }
@@ -114,17 +118,27 @@ export class Character {
   /** A tired fox huffs, more often the heavier its load. */
   breathe(dt: number): void {
     if (this.tired === 0) return;
+    if (this.tongueFor > 0) {
+      this.tongueFor -= dt;
+      if (this.tongueFor <= 0) this.syncOverlays();
+    }
     this.puffIn -= dt;
     if (this.puffIn > 0) return;
     this.puffIn = TIRED.puffEvery[this.tired - 1];
+    if (++this.puffs >= TIRED.tonguePuffs[this.tired - 1]) {
+      this.puffs = 0;
+      this.tongueFor = TIRED.tongueSeconds;
+      this.syncOverlays();
+    }
     const { facing } = this.motor;
-    const side = facing === 'left' ? -1 : 1;
-    const sideways = facing === 'left' || facing === 'right';
-    const x = Math.round(this.sprite.x) + (sideways ? side * 10 : 6);
-    const y = Math.round(this.sprite.y) - (facing === 'up' ? 14 : 9);
+    const side = facing.endsWith('left') ? -1 : 1;
+    const turned = facing.endsWith('left') || facing.endsWith('right');
+    const away = facing.startsWith('up');
+    const x = Math.round(this.sprite.x) + (turned ? side * 10 : 6);
+    const y = Math.round(this.sprite.y) - (away ? 14 : 9);
     const { scene } = this.sprite;
     const puff = scene.add.image(x, y, ASSET_KEYS.objects, 'puff').setAlpha(0.95);
-    puff.setDepth(this.sprite.depth + (facing === 'up' ? -0.002 : 0.002));
+    puff.setDepth(this.sprite.depth + (away ? -0.002 : 0.002));
     scene.tweens.add({ targets: puff, x: x + side * 7, y: y - 5, alpha: 0, scale: 1.4, duration: 480, ease: 'Quad.easeOut', onComplete: () => puff.destroy() });
   }
 
@@ -134,7 +148,8 @@ export class Character {
     if (!this.face) return;
     this.face.setVisible(this.tired > 0);
     if (this.tired === 0) return;
-    this.face.setFrame((this.tired - 1) * TIRED.framesPerLevel + Number(this.sprite.frame.name));
+    const set = this.tired - 1 + (this.tongueFor > 0 ? TIRED.levels : 0);
+    this.face.setFrame(set * TIRED.framesPerLevel + Number(this.sprite.frame.name));
     this.face.setPosition(this.sprite.x, this.sprite.y).setDepth(this.sprite.depth + 0.0005);
   }
 
@@ -143,7 +158,7 @@ export class Character {
     this.basket.setFrame(this.basketLevel * BASKET.framesPerLevel + Number(this.sprite.frame.name));
     this.basket.setPosition(this.sprite.x, this.sprite.y);
     // On the fox's back: behind it when it faces us, otherwise in front.
-    this.basket.setDepth(this.sprite.depth + (this.motor.facing === 'down' ? -0.001 : 0.001));
+    this.basket.setDepth(this.sprite.depth + (this.motor.facing.startsWith('down') ? -0.001 : 0.001));
   }
 
   /** Frame the tired face shows, or null when the fox is fresh. */

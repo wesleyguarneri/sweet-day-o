@@ -34,7 +34,7 @@ export const PIP: CharacterDef = {
   frameWidth: 24,
   frameHeight: 22,
   anchor: { x: 12, y: 20 },
-  rows: { down: 0, up: 1, left: 2, right: 3 },
+  rows: { down: 0, up: 1, left: 2, right: 3, 'down-left': 6, 'down-right': 7, 'up-left': 8, 'up-right': 9 },
   framesPerRow: 8,
   idleFrames: [0, 1, 2, 3],
   walkFrames: [4, 5, 6, 7],
@@ -55,10 +55,22 @@ export const PIP: CharacterDef = {
 };
 
 /** The basket on a fox's back. Its frames follow the fox sheet's; each level has its own set. */
-export const BASKET = { textureKey: 'basket', frameWidth: 36, frameHeight: 34, anchor: { x: 18, y: 30 }, framesPerLevel: 48, levels: 5 } as const;
+export const BASKET = { textureKey: 'basket', frameWidth: 36, frameHeight: 34, anchor: { x: 18, y: 30 }, framesPerLevel: 80, levels: 5 } as const;
 
-/** Tired faces laid over a loaded fox. Frames and anchor are the fox sheet's; each level has its own set. */
-export const TIRED = { textureKey: 'tired', framesPerLevel: 48, levels: 3, /** Seconds between puffs of breath, per level. */ puffEvery: [1.5, 0.9, 0.5] } as const;
+/**
+ * Tired faces laid over a loaded fox. Frames and anchor are the fox sheet's;
+ * each level has its own set, then again with the tongue out.
+ */
+export const TIRED = {
+  textureKey: 'tired',
+  framesPerLevel: 80,
+  levels: 3,
+  /** Seconds between puffs of breath, per level. */
+  puffEvery: [1.5, 0.9, 0.5],
+  /** The tongue only comes out now and then: with every so many puffs, per level, and for this long (s). */
+  tonguePuffs: [3, 4, 5],
+  tongueSeconds: 0.35,
+} as const;
 
 /** A computer-controlled wolf in a guard's uniform. `speed` is its dash speed. */
 export const WOLF_GUARD: CharacterDef = {
@@ -69,6 +81,7 @@ export const WOLF_GUARD: CharacterDef = {
   frameWidth: 16,
   frameHeight: 28,
   anchor: { x: 8, y: 26 },
+  rows: { down: 0, up: 1, left: 2, right: 3, 'down-left': 4, 'down-right': 5, 'up-left': 6, 'up-right': 7 },
   walkFrameRate: 9,
   efforts: undefined,
   motor: { ...PIP.motor, speed: GUARD_TUNING.dashSpeed, acceleration: 700 },

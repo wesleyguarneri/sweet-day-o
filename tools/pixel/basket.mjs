@@ -1,10 +1,10 @@
 // The basket every fox carries on its back, in five states from empty to
 // nearly overflowing. Drawn apart from the fox, so one sheet fits every scarf
-// colour. Frames match the fox sheet's (8 columns x 6 rows) and the five
+// colour. Frames match the fox sheet's (8 columns x 10 rows) and the five
 // states are stacked below each other. Mirrored in src/characters/characterDefs.ts.
 
 import { Img } from './canvas.mjs';
-import { effortPose } from './fox.mjs';
+import { ROWS, effortPose, isEffortRow, isMirroredRow } from './fox.mjs';
 import { FRUIT, HAY, OUTLINE, WOOD } from './palette.mjs';
 
 export const BASKET_W = 36;
@@ -59,7 +59,7 @@ function drawBasket(out, cx, top, w, h, rows, sway, level, front = false) {
 
 /** How the fox's body moves in this frame (see composeFrame and composeEffort in fox.mjs). */
 function motion(row, i) {
-  if (row >= 4) {
+  if (isEffortRow(row)) {
     const { lean, dip } = effortPose(i < 4 ? 'shake' : 'heave', i % 4);
     return { dx: lean, dy: Math.min(dip, 0), sway: [0, 1, 0, -1][i % 4] };
   }
@@ -68,9 +68,9 @@ function motion(row, i) {
 }
 
 export function buildBasketSheet() {
-  const sheet = new Img(BASKET_W * 8, BASKET_H * 6 * BASKET_LEVELS);
+  const sheet = new Img(BASKET_W * 8, BASKET_H * ROWS * BASKET_LEVELS);
   LEVELS.forEach(({ wide, deep, sag, rows }, level) => {
-    for (let row = 0; row < 6; row++) {
+    for (let row = 0; row < ROWS; row++) {
       for (let i = 0; i < 8; i++) {
         const frame = new Img(BASKET_W, BASKET_H);
         const { dx, dy, sway } = motion(row, i);
@@ -78,14 +78,15 @@ export function buildBasketSheet() {
         const y = OY + sag + (level >= 4 && i % 4 === 3 ? 0 : dy);
         if (row === 0) drawBasket(frame, OX + 8, y + 8, 18 + wide, 8 + deep, rows.map((n) => n + 1), sway, level, true);
         else if (row === 1) drawBasket(frame, OX + 8, y + 7, 9 + wide, 7 + deep, rows, sway, level);
+        else if (row === 6 || row === 7) drawBasket(frame, OX + 5 - Math.floor(wide / 2), y + 8, 13 + wide, 8 + deep, rows, sway, level, true);
+        else if (row >= 8) drawBasket(frame, OX + 5 - Math.floor(wide / 2), y + 7, 9 + wide, 7 + deep, rows, sway, level);
         else drawBasket(frame, OX + dx + 1 - Math.floor(wide / 2), y + 8, 7 + wide, 7 + deep, rows.map((n) => Math.max(1, n - 1)), sway, level);
         // Hard work: drops of sweat.
-        if (level === 4 && row < 4 && i >= 4) {
+        if (level === 4 && !isEffortRow(row) && i >= 4) {
           const x = row === 0 || row === 1 ? [0, 17][i % 2] : 13;
           frame.fillRect(OX + x, OY + 1 + (i % 2) * 2, 1, 2, '#9adcff');
         }
-        const mirrored = row === 2 || row === 4;
-        sheet.blit(frame, i * BASKET_W, (level * 6 + row) * BASKET_H, { flipX: mirrored });
+        sheet.blit(frame, i * BASKET_W, (level * ROWS + row) * BASKET_H, { flipX: isMirroredRow(row) });
       }
     }
   });

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { approach, facingFor, normalizeIntent } from '../src/characters/movement.ts';
+import { DIRECTIONS, approach, facingFor, normalizeIntent } from '../src/characters/movement.ts';
 
 test('diagonal intent is normalised to unit length', () => {
   const v = normalizeIntent(1, 1);
@@ -14,12 +14,14 @@ test('facing follows movement and is stable on diagonals', () => {
   assert.equal(facingFor(-1, 0, 'down'), 'left');
   assert.equal(facingFor(0, -1, 'down'), 'up');
   assert.equal(facingFor(0, 1, 'up'), 'down');
-  // diagonal keeps a matching current facing
-  assert.equal(facingFor(1, -1, 'up'), 'up');
-  assert.equal(facingFor(1, -1, 'right'), 'right');
-  // otherwise ties go horizontal
-  assert.equal(facingFor(1, 1, 'up'), 'right');
-  // no movement keeps current
+  for (const [x, y, d] of [[1, 1, 'down-right'], [-1, 1, 'down-left'], [1, -1, 'up-right'], [-1, -1, 'up-left']] as const) {
+    for (const from of DIRECTIONS) assert.equal(facingFor(x, y, from), d, `${from} → ${d}`);
+  }
+  // A stick held halfway between two facings keeps the one it has.
+  const half = [Math.cos(Math.PI / 8), Math.sin(Math.PI / 8)] as const;
+  assert.equal(facingFor(...half, 'right'), 'right');
+  assert.equal(facingFor(...half, 'down-right'), 'down-right');
+  assert.equal(facingFor(Math.cos(-3.1), Math.sin(-3.1), 'left'), 'left', 'also across the seam');
   assert.equal(facingFor(0, 0, 'left'), 'left');
 });
 

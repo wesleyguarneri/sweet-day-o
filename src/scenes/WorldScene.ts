@@ -52,7 +52,10 @@ const NO_DROP_AFTER_PICKUP = 0.8;
 const DANGER_RANGE = 110;
 /** Height (px) of the panels along the top of the screen, and a label below them. */
 const HUD_ROOM = 56;
-const BEHIND: Record<Direction, Vec2> = { down: { x: 0, y: -1 }, up: { x: 0, y: 1 }, left: { x: 1, y: 0 }, right: { x: -1, y: 0 } };
+const BEHIND: Record<Direction, Vec2> = {
+  down: { x: 0, y: -1 }, up: { x: 0, y: 1 }, left: { x: 1, y: 0 }, right: { x: -1, y: 0 },
+  'down-left': { x: 0.71, y: -0.71 }, 'down-right': { x: -0.71, y: -0.71 }, 'up-left': { x: 0.71, y: 0.71 }, 'up-right': { x: -0.71, y: 0.71 },
+};
 
 const ROOM_END_TEXT: Record<RoomEnd, string> = {
   'not-found': 'No room has that code.',

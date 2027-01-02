@@ -1,6 +1,6 @@
 // The wolf guard: grey wolf in a red ceremonial tunic and a tall black fur
-// hat. Same sheet layout as the fox (8 columns x 4 rows), but 16x28 frames to
-// make room for the hat. Mirrored in src/characters/characterDefs.ts.
+// hat. 8 columns (idle 0-3, walk 0-3) x 8 rows (down, up, left, right, down-left,
+// down-right, up-left, up-right) of 16x28 frames, to make room for the hat. Mirrored in src/characters/characterDefs.ts.
 
 import { Img } from './canvas.mjs';
 
@@ -107,10 +107,66 @@ const RIGHT = [
   '...oKKKoKKKo....',
 ];
 
+const DOWN_RIGHT = [
+  '....oooooooo....',
+  '...oBBbbBBBBo...',
+  '..oBBbbBBBBBBo..',
+  '..oBbBBBBBBBBo..',
+  '..oBbBBBBBBBBo..',
+  '..oBBBBBBBBBBo..',
+  '.ooBBBBBBBBBBo..',
+  '.oGoBBBBBBBBBoo.',
+  '.oGpoBBBBBBBoGo.',
+  '..oGGoooooooGGo.',
+  '..oGGhGGGGGhGGo.',
+  '..oGGkkGGGGkkGo.',
+  '..oGGekGGGGekGo.',
+  '..oGGGggGkkggGo.',
+  '...oGggggkkgggo.',
+  '...oogwgggwgoo..',
+  '..oyyyyyyyyyyo..',
+  '..oRRRRRRyRRRo..',
+  '.oRRRRRRRyRRRo..',
+  '.oRrRRRRRRRrRo..',
+  '.oWoWWWWyyWoWo..',
+  '..ooRRRRRyRoo...',
+  '..oRRRRRRRRRo...',
+  '..oKKKKooKKKo...',
+];
+
+const UP_RIGHT = [
+  '....oooooooo....',
+  '...oBBBBBBBBo...',
+  '..oBBbBBBBBBBo..',
+  '..oBbBBBBBBBBo..',
+  '..oBBBBBBBBBBo..',
+  '..oBBBBBBBBBBo..',
+  '..oBBBBBBBBBBoo.',
+  '.oGoBBBBBBBBBoGo',
+  '.oGGoBBBBBBBoGo.',
+  '..oGGBBBBBBBGGo.',
+  '..oGGGBBBBBGGGo.',
+  '..oGGGGGGGGGkGo.',
+  '..oGGGGGGGGGGgoo',
+  '..oGGhGGGGGGgggk',
+  '...oGGhGGGGGggo.',
+  '...ooGGGGGGGoo..',
+  '..oyyyyyyyyyyo..',
+  '..oRRRRRRRRRRo..',
+  '.oRRRRRRrRRRRo..',
+  '.oRrRRRRrRRrRo..',
+  '.oWoWWWWWWWoWo..',
+  '..ooRRRRrRRoo...',
+  '..oRRRRRrRRRo...',
+  '..oKKKKooKKKo...',
+];
+
+const VIEWS = { down: DOWN, up: UP, right: RIGHT, 'down-right': DOWN_RIGHT, 'up-right': UP_RIGHT };
+
 const TAIL_SIDE = ['ooo..', 'oGGo.', 'ogGGo', '.ogGo', '..oo.'];
 const TAIL_UP = ['.oo.', 'oGGo', 'oGGo', 'oggo', '.oo.'];
 
-for (const [name, art] of Object.entries({ DOWN, UP, RIGHT })) {
+for (const [name, art] of Object.entries(VIEWS)) {
   if (art.length !== 24 || art.some((r) => r.length !== W)) throw new Error(`guard ${name} art has the wrong size`);
 }
 
@@ -123,37 +179,44 @@ function foot(img, x, y, kind) {
 function frame(img, ox, oy, dir, mode, f) {
   img.fillEllipse(ox + 8, oy + 26.6, 5.8, 1.7, '#1a2a1a50');
   const side = dir === 'right';
-  const [a, b] = side ? [3, 7] : [3, 9];
+  const diagonal = dir.endsWith('-right');
+  const [a, b] = side ? [3, 7] : diagonal ? [3, 8] : [3, 9];
   const passing = mode === 'walk' && f % 2 === 1;
   const lift = passing ? -1 : 0;
   let feet = [[a, 'ground'], [b, 'ground']];
   if (passing) feet = [[a, 'long'], [b, 'long']];
   else if (mode === 'walk' && side) feet = f === 0 ? [[a - 1, 'ground'], [b + 1, 'ground']] : [[a + 1, 'ground'], [b - 1, 'ground']];
+  else if (mode === 'walk' && diagonal) feet = f === 0 ? [[a - 1, 'lift'], [b + 1, 'ground']] : [[a + 1, 'ground'], [b - 1, 'lift']];
   else if (mode === 'walk') feet = f === 0 ? [[a, 'ground'], [b, 'lift']] : [[a, 'lift'], [b, 'ground']];
   for (const [x, kind] of feet) foot(img, ox + x, oy + 25, kind);
 
   const sway = mode === 'walk' && f === 0 ? 1 : 0;
   if (side) img.paint(TAIL_SIDE, PAL, ox - sway, oy + 20 + lift);
-  const art = side ? RIGHT : dir === 'up' ? UP : DOWN;
+  if (dir === 'down-right') img.paint(TAIL_SIDE, PAL, ox - 1 - sway, oy + 20 + lift);
+  const art = VIEWS[dir];
   const dip = mode === 'idle' && f === 1 ? 1 : 0;
   img.paint(art.slice(16), PAL, ox, oy + 17 + lift);
   img.paint(art.slice(0, 16), PAL, ox, oy + 1 + lift + dip);
   if (dir === 'up') img.paint(TAIL_UP, PAL, ox + 6 + sway, oy + 21 + lift);
+  if (dir === 'up-right') img.paint(TAIL_UP, PAL, ox + 3 - sway, oy + 21 + lift);
 }
 
 export function buildGuardSheet() {
-  const sheet = new Img(W * 8, H * 4);
-  const right = new Img(W * 8, H);
+  const sheet = new Img(W * 8, H * 8);
   for (let i = 0; i < 8; i++) {
-    const mode = i < 4 ? 'idle' : 'walk';
-    frame(sheet, i * W, 0, 'down', mode, i % 4);
-    frame(sheet, i * W, H, 'up', mode, i % 4);
-    frame(right, i * W, 0, 'right', mode, i % 4);
-  }
-  for (let i = 0; i < 8; i++) {
-    const cell = { sx: i * W, sy: 0, sw: W, sh: H };
-    sheet.blit(right, i * W, H * 2, { ...cell, flipX: true });
-    sheet.blit(right, i * W, H * 3, cell);
+    const put = (dir, row, flipX = false) => {
+      const cell = new Img(W, H);
+      frame(cell, 0, 0, dir, i < 4 ? 'idle' : 'walk', i % 4);
+      sheet.blit(cell, i * W, row * H, { flipX });
+    };
+    put('down', 0);
+    put('up', 1);
+    put('right', 2, true);
+    put('right', 3);
+    put('down-right', 4, true);
+    put('down-right', 5);
+    put('up-right', 6, true);
+    put('up-right', 7);
   }
   return sheet;
 }

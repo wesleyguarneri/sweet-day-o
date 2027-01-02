@@ -9,7 +9,7 @@ export function characterAnimKey(def: CharacterDef, state: CharacterAnimState, d
   return `${def.id}-${state}-${dir}`;
 }
 
-/** Register idle + walk animations for all four directions, and shaking a tree for the sides (idempotent). */
+/** Register idle + walk animations for all eight directions, and shaking a tree for the sides (idempotent). */
 export function registerCharacterAnimations(anims: Phaser.Animations.AnimationManager, def: CharacterDef): void {
   for (const dir of DIRECTIONS) {
     const make = (state: CharacterAnimState, frames: number[], frameRate: number, row = def.rows[dir]) => {
