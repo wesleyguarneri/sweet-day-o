@@ -26,7 +26,7 @@ import type { PlayerControls } from '../input/PlayerControls.ts';
 import { TouchControls } from '../input/TouchControls.ts';
 import type { FruitKind } from '../fruit/fruitCatalog.ts';
 import type { Side } from '../fruit/treeSides.ts';
-import { basketLevel, carrySpeed } from '../game/carrySpeed.ts';
+import { basketLevel, carrySpeed, tiredLevel } from '../game/carrySpeed.ts';
 import { GUARD_TUNING } from '../guards/guardTuning.ts';
 import type { Pose } from '../online/gameProtocol.ts';
 import { RemoteMover } from '../online/RemoteMover.ts';
@@ -56,6 +56,8 @@ export interface LocalPlayer {
   stunned: number;
   immune: number;
   noPickup: number;
+  /** Seconds until the button may drop fruit, so quick presses at a pile or tree don't. */
+  noDrop: number;
   /** Set while this fox is braced against a tree (foxes on this computer only). */
   effort: Bracing | null;
   /** Set when somebody on another computer controls this fox. */
@@ -68,6 +70,8 @@ const MAX_SUBSTEP = 1 / 60;
 const SHAKE_SECONDS = 0.45;
 /** …and how long before a fox can run off in the middle of it. */
 const ROOTED_SECONDS = 0.2;
+/** No dropping for this long (s) after shaking: the fruit has to land first. */
+const NO_DROP_AFTER_SHAKE = 1;
 
 export class PlayerManager {
   readonly players: LocalPlayer[] = [];
@@ -133,6 +137,7 @@ export class PlayerManager {
       stunned: 0,
       immune: 0,
       noPickup: 0,
+      noDrop: 0,
       effort: null,
       remote: remote ? new RemoteMover(character) : null,
     });
@@ -223,6 +228,7 @@ export class PlayerManager {
   brace(p: LocalPlayer, kind: Effort, side: Side, at: Vec2 | null): void {
     const { x, y } = p.character.intent();
     p.effort = { kind, age: 0, toward: side === 1 ? -1 : 1, held: x !== 0 || y !== 0 ? { x, y } : null };
+    p.noDrop = NO_DROP_AFTER_SHAKE;
     p.character.brace(kind, side === 1 ? 'left' : 'right', at);
   }
 
@@ -230,6 +236,7 @@ export class PlayerManager {
   finishHeave(p: LocalPlayer): void {
     if (p.effort?.kind !== 'heave') return;
     p.effort = { ...p.effort, kind: 'shake', age: 0, held: null };
+    p.noDrop = NO_DROP_AFTER_SHAKE;
     p.character.brace('shake', p.character.motor.facing, null);
   }
 
@@ -260,8 +267,11 @@ export class PlayerManager {
       p.stunned = Math.max(0, p.stunned - dt);
       p.immune = Math.max(0, p.immune - dt);
       p.noPickup = Math.max(0, p.noPickup - dt);
+      p.noDrop = Math.max(0, p.noDrop - dt);
       p.character.motor.speedScale = carrySpeed(p.basket.length);
       p.character.setBasket(basketLevel(p.basket.length));
+      p.character.setTired(tiredLevel(p.basket.length));
+      p.character.breathe(dt);
       if (!p.remote) this.updateEffort(p, dt);
       // Blink while the guards can't catch this fox.
       p.character.setAlpha(p.immune > 0 && Math.floor(p.immune * 8) % 2 === 0 ? 0.45 : 1);
@@ -309,10 +319,11 @@ export class PlayerManager {
       const at = this.spawnPoints[p.index];
       if (at) p.character.teleport(at.x, at.y);
       p.basket = [];
-      p.stunned = p.immune = p.noPickup = 0;
+      p.stunned = p.immune = p.noPickup = p.noDrop = 0;
       p.effort = null;
       p.character.setAlpha(1);
       p.character.setBasket(0);
+      p.character.setTired(0);
     }
     this.version++;
   }
@@ -320,6 +331,13 @@ export class PlayerManager {
   addFruit(player: LocalPlayer, kind: FruitKind): void {
     player.basket.push(kind);
     this.version++;
+  }
+
+  /** The fox throws off all but `keep` fruit, the latest first. Returns what it dropped. */
+  dropFruit(player: LocalPlayer, keep: number): FruitKind[] {
+    const dropped = player.basket.splice(keep);
+    if (dropped.length) this.version++;
+    return dropped;
   }
 
   /** A guard caught this fox: empties its basket and returns what was in it. */

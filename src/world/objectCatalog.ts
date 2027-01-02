@@ -77,6 +77,8 @@ export const OBJECTS = {
   tree_pear: def('tree_pear', 48, 56, 24, 52, 'tree', FRUIT_TREE_BOX),
   tree_cherry: def('tree_cherry', 48, 56, 24, 52, 'tree', FRUIT_TREE_BOX),
   tree_peach: def('tree_peach', 48, 56, 24, 52, 'tree', FRUIT_TREE_BOX),
+  // An ordinary tree that stands in for a great one in solo games.
+  solo_peach: def('tree_peach', 48, 56, 24, 52, 'solotree', FRUIT_TREE_BOX),
   // Great trees (80x88): two foxes have to shake them together.
   great_apple: def('great_apple', 80, 88, 40, 83, 'greattree', GREAT_TREE_BOX),
   great_orange: def('great_orange', 80, 88, 40, 83, 'greattree', GREAT_TREE_BOX),

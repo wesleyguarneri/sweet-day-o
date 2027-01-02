@@ -4,7 +4,9 @@ import type { PlayerControls } from './PlayerControls.ts';
 import { readStick } from './stick.ts';
 import { isTouchDevice, onTouchDeviceChange } from './touchDevice.ts';
 
-export type TouchAction = 'shake' | 'pickup';
+export type TouchAction = 'shake' | 'pickup' | 'drop';
+
+const ACTION_NAMES: Record<TouchAction, string> = { shake: 'Shake', pickup: 'Pick up', drop: 'Drop fruit' };
 
 /** On-screen stick (left) and action button (right) for phones and tablets. */
 export class TouchControls implements PlayerControls {
@@ -63,13 +65,21 @@ export class TouchControls implements PlayerControls {
     this.refresh();
   }
 
+  /** How much of the screen's edges (CSS px) the controls cover: the bottom when upright, the sides when held sideways. */
+  insets(): { left: number; right: number; bottom: number } {
+    if (this.root.hidden) return { left: 0, right: 0, bottom: 0 };
+    const stick = this.stick.getBoundingClientRect();
+    const button = this.button.getBoundingClientRect();
+    if (window.innerHeight > window.innerWidth) return { left: 0, right: 0, bottom: window.innerHeight - Math.min(stick.top, button.top) };
+    return { left: stick.right, right: window.innerWidth - button.left, bottom: 0 };
+  }
+
   /** Show what the action button would do right now; empty if nothing. */
   setAction(action: TouchAction | null): void {
     if (action === this.action) return;
     this.action = action;
-    byId('action-shake').hidden = action !== 'shake';
-    byId('action-pickup').hidden = action !== 'pickup';
-    this.button.setAttribute('aria-label', action === 'shake' ? 'Shake' : action === 'pickup' ? 'Pick up' : 'No action');
+    for (const a of Object.keys(ACTION_NAMES) as TouchAction[]) byId(`action-${a}`).hidden = action !== a;
+    this.button.setAttribute('aria-label', action ? ACTION_NAMES[action] : 'No action');
   }
 
   poll(): void {

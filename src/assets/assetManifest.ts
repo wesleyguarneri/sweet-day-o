@@ -2,7 +2,7 @@
 // `npm run assets` (tools/generate-assets.mjs) into public/assets/.
 
 import Phaser from 'phaser';
-import { BASKET, WOLF_GUARD, pipVariant } from '../characters/characterDefs.ts';
+import { BASKET, PIP, TIRED, WOLF_GUARD, pipVariant } from '../characters/characterDefs.ts';
 import { MAX_LOCAL_PLAYERS } from '../players/playerColors.ts';
 import { TILESET } from '../world/tileset.ts';
 
@@ -18,6 +18,7 @@ export function preloadAssets(load: Phaser.Loader.LoaderPlugin): void {
   load.atlas(ASSET_KEYS.objects, `${BASE}objects.png`, `${BASE}objects.json`);
   load.spritesheet(WOLF_GUARD.textureKey, `${BASE}guard.png`, { frameWidth: WOLF_GUARD.frameWidth, frameHeight: WOLF_GUARD.frameHeight });
   load.spritesheet(BASKET.textureKey, `${BASE}basket.png`, { frameWidth: BASKET.frameWidth, frameHeight: BASKET.frameHeight });
+  load.spritesheet(TIRED.textureKey, `${BASE}tired.png`, { frameWidth: PIP.frameWidth, frameHeight: PIP.frameHeight });
   // One Pip sheet per player colour.
   for (let i = 0; i < MAX_LOCAL_PLAYERS; i++) {
     const def = pipVariant(i);

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FruitTreeState } from '../src/fruit/FruitTreeState.ts';
-import { FRUIT_COUNT_ODDS, FRUIT_PER_GREAT_TREE, FRUIT_PER_TREE, FRUIT_TUNING, GREAT_TREE_EXTRA, fruitOfTree, fruitSpots, isGreatTree, rollFruitCount } from '../src/fruit/fruitCatalog.ts';
+import { FRUIT_COUNT_ODDS, FRUIT_PER_GREAT_TREE, FRUIT_PER_TREE, FRUIT_TUNING, GREAT_TREE_EXTRA, fruitOfTree, fruitSpots, isGreatTree, isSoloTree, rollFruitCount } from '../src/fruit/fruitCatalog.ts';
 import { sideSpot } from '../src/fruit/treeSides.ts';
 import { findLandingSpot } from '../src/fruit/landing.ts';
 import { Rng } from '../src/world/rng.ts';
@@ -96,6 +96,11 @@ for (const id of Object.keys(MAPS) as MapId[]) {
   const world = buildCollisionWorld(map);
   const hb = PIP.motor.hitbox;
   const trees = map.objects.filter((o) => fruitOfTree(o.kind));
+  /** Great trees and the solo trees replacing them are never there together. */
+  const showWith = (kind: (typeof trees)[number]['kind']) => {
+    world.setPresent('greattree', !isSoloTree(kind));
+    world.setPresent('solotree', isSoloTree(kind));
+  };
 
   test(`${id}: the map has the right number of fruit trees, with every kind among them`, () => {
     assert.equal(trees.length, id === 'orchard' ? 15 : 17);
@@ -147,6 +152,7 @@ for (const id of Object.keys(MAPS) as MapId[]) {
 
   test(`${id}: a fox can brace against every fruit tree, and against both sides of a great one`, () => {
     for (const t of trees) {
+      showWith(t.kind);
       const c = objectDef(t.kind).colliders[0];
       const tree = { x: t.x, y: t.y, trunk: { x: t.x + c.x + c.w / 2, y: t.y + c.y + c.h / 2 }, halfWidth: c.w / 2 };
       const sides = ([-1, 1] as const).filter((side) => {
@@ -162,6 +168,7 @@ for (const id of Object.keys(MAPS) as MapId[]) {
   test(`${id}: every landing spot is free, in front of/beside the trunk, and collectible`, () => {
     const r = rnd();
     for (const t of trees) {
+      showWith(t.kind);
       const c = objectDef(t.kind).colliders[0];
       const trunk = { x: t.x + c.x + c.w / 2, y: t.y + c.y + c.h / 2 };
       let found = 0;
@@ -185,6 +192,7 @@ for (const id of Object.keys(MAPS) as MapId[]) {
     let near = 0;
     let total = 0;
     for (const t of trees) {
+      showWith(t.kind);
       const c = objectDef(t.kind).colliders[0];
       const trunk = { x: t.x + c.x + c.w / 2, y: t.y + c.y + c.h / 2 };
       const fox = { x: trunk.x, y: trunk.y + 9 }; // the shaker, right in front of the trunk

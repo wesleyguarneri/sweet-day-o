@@ -29,3 +29,14 @@ export function carrySpeed(carried: number): number {
 export function basketLevel(carried: number): number {
   return carried === 0 ? 0 : speedStage(carried) + 1;
 }
+
+/** How worn out a fox looks: 0 = fresh, then one step each time its load slows it down. */
+export function tiredLevel(carried: number): number {
+  return speedStage(carried);
+}
+
+/** How much a fox keeps after one press of "drop": just little enough to reach the next faster stage, or one fruit less if it's already at its fastest. */
+export function keepAfterDrop(carried: number): number {
+  const stage = speedStage(carried);
+  return stage > 0 ? SPEED_STAGES[stage - 1].upTo : Math.max(0, carried - 1);
+}

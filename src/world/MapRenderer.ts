@@ -16,7 +16,7 @@ export class MapRenderer {
   private readonly scene: Phaser.Scene;
   private readonly map: MapData;
   private waterLayers: Phaser.Tilemaps.TilemapLayer[] = [];
-  /** Image of every placed object, keyed "x,y" (used to animate trees). */
+  /** Image of every placed object, keyed "kind x,y" (used to animate trees). */
   readonly objectImages = new Map<string, Phaser.GameObjects.Image>();
 
   constructor(scene: Phaser.Scene, map: MapData) {
@@ -96,7 +96,7 @@ export class MapRenderer {
       img.setOrigin(def.ax / def.w, def.ay / def.h);
       img.setFlipX(!!o.flipX);
       img.setDepth(def.layer === 'decal' ? DEPTH.decal : DEPTH.objects + o.y);
-      if (def.layer === 'ysort') this.objectImages.set(`${o.x},${o.y}`, img);
+      if (def.layer === 'ysort') this.objectImages.set(`${o.kind} ${o.x},${o.y}`, img);
 
       if (def.attachment) {
         const a = def.attachment;

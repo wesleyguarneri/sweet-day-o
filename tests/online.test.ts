@@ -157,9 +157,12 @@ test('game messages are checked before use', () => {
   const fox = { k: 'fox', round: 1, pose: [1, 2, 0, 1], shake: false };
   assert.ok(readGuestMessage(fox));
   assert.ok(readGuestMessage({ ...fox, pick: 12 }));
-  for (const bad of [null, 3, {}, { ...fox, pose: [1, 2, 9, 1] }, { ...fox, pose: [1, 2, 0, 4] }, { ...fox, pose: [1, 'x', 0, 1] }, { ...fox, pose: [1] }, { ...fox, shake: 1 }, { ...fox, pick: 'x' }, { ...fox, pick: null }]) {
+  assert.ok(readGuestMessage({ ...fox, drop: 9 }));
+  for (const bad of [null, 3, {}, { ...fox, pose: [1, 2, 9, 1] }, { ...fox, pose: [1, 2, 0, 4] }, { ...fox, pose: [1, 'x', 0, 1] }, { ...fox, pose: [1] }, { ...fox, shake: 1 }, { ...fox, pick: 'x' }, { ...fox, pick: null }, { ...fox, drop: -1 }, { ...fox, drop: 1.5 }, { ...fox, drop: 'x' }]) {
     assert.equal(readGuestMessage(bad), null);
   }
+  assert.ok(readHostMessage({ k: 'lobby', difficulty: 'easy' }));
+  for (const difficulty of ['brutal', 1, undefined]) assert.equal(readHostMessage({ k: 'lobby', difficulty }), null);
   const state = { k: 'state', round: 1, elapsed: 2, outcome: null, foxes: [[0, 1, 2, 0, 1, 5, 0]], guards: [[1, 2, 3, 0, 1]], fruit: { trees: [255], loose: [[1, 0, 1, 2, 3, 4]] } };
   assert.ok(readHostMessage(state));
   assert.ok(readHostMessage({ k: 'begin', round: 1, slots: [0, 3], guards: 1 }));

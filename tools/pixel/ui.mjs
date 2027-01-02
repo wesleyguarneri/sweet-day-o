@@ -100,7 +100,7 @@ function label(text, ink, paper, edge) {
 
 /** Names of the action keys and the words shown over foxes. Used by src/ui/FoxHints.ts. */
 const KEYS = { space: 'SPACE', enter: 'ENTER', o: 'O', 0: '0', a: 'A' };
-const WORDS = { shake: 'SHAKE', pickup: 'PICK UP', help: 'HELP!', needs2: 'NEEDS 2 FOXES', otherside: 'OTHER SIDE' };
+const WORDS = { shake: 'SHAKE', pickup: 'PICK UP', drop: 'DROP', help: 'HELP!', needs2: 'NEEDS 2 FOXES', otherside: 'OTHER SIDE' };
 
 /** A 16x16 loudspeaker, with sound waves or crossed out. */
 export function soundIcon(on) {
@@ -124,6 +124,25 @@ export function soundIcon(on) {
   return img;
 }
 
+/** Arrows for something off screen: east, north and north-east (the rest are mirrored). */
+function arrow(dir) {
+  const rows = {
+    e: ['.........', '...oo....', '...oyo...', '.oooyyo..', '.oyyyyyo.', '.oooyyo..', '...oyo...', '...oo....', '.........'],
+    n: ['.........', '....o....', '...oyo...', '..oyyyo..', '.oyyyyyo.', '.ooyyyoo.', '...oyo...', '...oyo...', '...ooo...'],
+    ne: ['.........', '..oooooo.', '..oyyyyo.', '..ooyyyo.', '..oyyyyo.', '.oyyyoyo.', '.oyyo.oo.', '..oo.....', '.........'],
+  }[dir];
+  const img = new Img(9, 9);
+  img.paint(rows, { o: OUTLINE, y: '#ffe14a' });
+  return img;
+}
+
+/** A puff of breath. */
+function puff() {
+  const img = new Img(6, 5);
+  img.paint(['.www..', 'wwwww.', 'wwwwwg', '.wwwg.', '..gg..'], { w: '#ffffff', g: '#c9dbe6' });
+  return img;
+}
+
 export function buildUiSprites() {
   const s = {};
   for (let n = 0; n <= 9; n++) s[`digit_${n}`] = digit(n);
@@ -131,8 +150,10 @@ export function buildUiSprites() {
   s.digit_colon = digit(':');
   s.guard_icon = guardIcon();
   s.alert = alertMark();
+  s.puff = puff();
+  for (const d of ['e', 'n', 'ne']) s[`arrow_${d}`] = arrow(d);
   PLAYER_COLORS.forEach((_, i) => (s[`tag_${i + 1}`] = tag(i)));
   for (const [id, text] of Object.entries(KEYS)) s[`key_${id}`] = label(text, OUTLINE, '#fff3dc', '#c49a7a');
-  for (const [id, text] of Object.entries(WORDS)) s[`word_${id}`] = label(text, id === 'shake' || id === 'pickup' ? '#ffffff' : '#ffe14a', OUTLINE);
+  for (const [id, text] of Object.entries(WORDS)) s[`word_${id}`] = label(text, ['shake', 'pickup', 'drop'].includes(id) ? '#ffffff' : '#ffe14a', OUTLINE);
   return s;
 }

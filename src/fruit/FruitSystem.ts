@@ -24,7 +24,7 @@ import {
   fruitFrame,
   fruitOfTree,
   fruitSpots,
-  isGreatTree,
+  isGreatTree, isSoloTree,
   rollFruitCount,
 } from './fruitCatalog.ts';
 import { FruitTreeState } from './FruitTreeState.ts';
@@ -41,6 +41,8 @@ export interface FruitTree {
   kind: FruitKind;
   /** Takes two foxes, then drops everything at once. */
   great: boolean;
+  /** Only there in solo games, in place of a great tree. */
+  readonly solo: boolean;
   /** False while a great tree is left out of the round (see `setGreatTrees`). */
   present: boolean;
   /** Tree ground anchor (world px). */
@@ -93,7 +95,7 @@ export class FruitSystem {
   revision = 0;
 
   /**
-   * @param treeSprites map from "x,y" of each placed tree to its image, so
+   * @param treeSprites map from "kind x,y" of each placed tree to its image, so
    *   shaking can wobble the right sprite.
    * @param standBox hitbox of a character relative to its feet; fruit only
    *   lands where a character can stand.
@@ -124,6 +126,7 @@ export class FruitSystem {
       const tree: FruitTree = {
         kind,
         great,
+        solo: isSoloTree(o.kind),
         present: true,
         x: o.x,
         y: o.y,
@@ -133,7 +136,7 @@ export class FruitSystem {
         state: new FruitTreeState(spots.length),
         spots,
         hanging: [],
-        sprite: treeSprites.get(`${o.x},${o.y}`) ?? null,
+        sprite: treeSprites.get(`${o.kind} ${o.x},${o.y}`) ?? null,
         creakIn: 0,
       };
       this.fillTree(tree);
@@ -145,13 +148,17 @@ export class FruitSystem {
     return this.trees.reduce((n, t) => n + t.state.hangingCount, 0);
   }
 
-  /** Put the great trees on the map or take them away: one fox alone can't use them. Call `reset` afterwards. */
+  /**
+   * Put the great trees on the map, or the solo trees instead: one fox alone
+   * can't use a great tree. Call `reset` afterwards.
+   */
   setGreatTrees(present: boolean): void {
     this.world.setPresent('greattree', present);
+    this.world.setPresent('solotree', !present);
     for (const t of this.trees) {
-      if (!t.great) continue;
-      t.present = present;
-      t.sprite?.setVisible(present);
+      if (!t.great && !t.solo) continue;
+      t.present = t.great === present;
+      t.sprite?.setVisible(t.present);
     }
   }
 
@@ -317,9 +324,9 @@ export class FruitSystem {
     this.falling.add(drop);
   }
 
-  /** A caught fox drops everything: `kinds` spill out around `from`. */
-  spill(from: Vec2, kinds: readonly FruitKind[]): void {
-    const spots = scatterSpots(this.world, this.standBox, from, kinds.length, this.random);
+  /** Fruit a fox drops: `kinds` spill out around `from`, or to one side of it. */
+  spill(from: Vec2, kinds: readonly FruitKind[], toward?: Vec2): void {
+    const spots = scatterSpots(this.world, this.standBox, from, kinds.length, this.random, toward);
     kinds.forEach((kind, i) => {
       const img = this.scene.add.image(from.x - FRUIT_SPRITE.w / 2, from.y - 18, ASSET_KEYS.objects, fruitFrame(kind)).setOrigin(0, 0);
       this.fall(kind, img, spots[i]);

@@ -4,7 +4,7 @@
 
 import { type Outcome, ROUND_SECONDS } from '../game/Round.ts';
 import type { Settings } from '../game/settings.ts';
-import { DIFFICULTIES } from '../guards/guardTuning.ts';
+import { DIFFICULTIES, type Difficulty } from '../guards/guardTuning.ts';
 import { isTouchDevice } from '../input/touchDevice.ts';
 import { CODE_LENGTH, MAX_MEMBERS } from '../online/relayProtocol.ts';
 import { PLAYER_COLORS } from '../players/playerColors.ts';
@@ -45,6 +45,8 @@ export interface LobbyView {
   members: readonly number[];
   me: number;
   host: number;
+  /** The host's choice; null until a guest has heard it. */
+  difficulty: Difficulty | null;
 }
 
 export class Menus {
@@ -108,15 +110,17 @@ export class Menus {
     };
     showGuards();
 
+    // The same choice sits in Settings and in the waiting room.
     const showDifficulty = () => {
-      const d = settings.difficulty;
-      byId('difficulty-state').textContent = d[0].toUpperCase() + d.slice(1);
+      for (const id of ['difficulty-state', 'lobby-difficulty-state']) byId(id).textContent = difficultyName(settings.difficulty);
     };
-    on('difficulty', () => {
-      settings.difficulty = DIFFICULTIES[(DIFFICULTIES.indexOf(settings.difficulty) + 1) % DIFFICULTIES.length];
-      showDifficulty();
-      actions.settingsChanged(settings);
-    });
+    for (const id of ['difficulty', 'lobby-difficulty']) {
+      on(id, () => {
+        settings.difficulty = DIFFICULTIES[(DIFFICULTIES.indexOf(settings.difficulty) + 1) % DIFFICULTIES.length];
+        showDifficulty();
+        actions.settingsChanged(settings);
+      });
+    }
     showDifficulty();
   }
 
@@ -180,6 +184,10 @@ export class Menus {
     );
     const start = byId('lobby-start');
     start.hidden = !host;
+    byId('lobby-difficulty').hidden = !host;
+    const chosen = byId('lobby-difficulty-note');
+    chosen.hidden = host || view.difficulty === null;
+    chosen.textContent = view.difficulty ? `Difficulty: ${difficultyName(view.difficulty)}` : '';
     byId('lobby-hint').textContent = host
       ? 'Share the code, then start when everyone is here.'
       : `Waiting for the host to start…${isTouchDevice() ? '' : ' Any of the controls below will move your fox.'}`;
@@ -231,6 +239,10 @@ export class Menus {
     if (!this.current) return [];
     return [...byId(`menu-${this.current}`).querySelectorAll<HTMLElement>('button:not([hidden]):not(:disabled), input')];
   }
+}
+
+function difficultyName(d: Difficulty): string {
+  return d[0].toUpperCase() + d.slice(1);
 }
 
 /** A button in a fox's scarf colour. */

@@ -7,21 +7,25 @@ import { CameraController } from '../camera/CameraController.ts';
 import { ScenicPath } from '../camera/scenicPath.ts';
 import { PIP, WOLF_GUARD } from '../characters/characterDefs.ts';
 import type { CollisionWorld } from '../collision/CollisionWorld.ts';
-import type { Vec2 } from '../collision/geometry.ts';
+import type { Direction } from '../characters/movement.ts';
+import type { Rect, Vec2 } from '../collision/geometry.ts';
 import { MAX_FRAME_DT } from '../config/gameConfig.ts';
 import { FRUIT_TUNING } from '../fruit/fruitCatalog.ts';
 import { FruitSystem } from '../fruit/FruitSystem.ts';
 import { TreeWork } from '../fruit/TreeWork.ts';
+import { keepAfterDrop, speedStage } from '../game/carrySpeed.ts';
 import { GUARD_COUNT, Round, teamGoal } from '../game/Round.ts';
 import { loadSettings, saveSettings } from '../game/settings.ts';
 import { GuardSquad } from '../guards/GuardSquad.ts';
 import { NavGrid } from '../guards/NavGrid.ts';
 import type { MovementSource } from '../input/MovementSource.ts';
-import { OnlineGame } from '../online/OnlineGame.ts';
+import type { TouchAction } from '../input/TouchControls.ts';
+import { OnlineGame, type Press } from '../online/OnlineGame.ts';
 import { OnlineRoom, type RoomEnd } from '../online/OnlineRoom.ts';
 import { type LocalPlayer, PlayerManager } from '../players/PlayerManager.ts';
 import { HUD_REGISTRY_KEY, type HudState } from '../ui/HudScene.ts';
 import { byId } from '../ui/dom.ts';
+import { type Insets, edgeMarker } from '../ui/edgeMarker.ts';
 import { type FoxHint, FoxHints } from '../ui/FoxHints.ts';
 import { Menus } from '../ui/Menus.ts';
 import { setUpSoundButton } from '../ui/SoundButton.ts';
@@ -37,6 +41,16 @@ const MENU_PAN_SPEED = 36;
 
 /** Guests report rounded positions, so they get a little more reach (px). */
 const GUEST_REACH = FRUIT_TUNING.pickupRadius + 2;
+
+/** No dropping for this long (s) after picking up, so tapping quickly at a pile can't throw it all away again… */
+const NO_DROP_AFTER_PICKUP = 0.8;
+/** …nor right after the last drop, so a double tap counts once. */
+const DROP_GAP = 0.25;
+/** With a guard this near (px), a loaded fox is told it can drop fruit. */
+const DANGER_RANGE = 110;
+/** Height (px) of the panels along the top of the screen, and a label below them. */
+const HUD_ROOM = 56;
+const BEHIND: Record<Direction, Vec2> = { down: { x: 0, y: -1 }, up: { x: 0, y: 1 }, left: { x: 1, y: 0 }, right: { x: -1, y: 0 } };
 
 const ROOM_END_TEXT: Record<RoomEnd, string> = {
   'not-found': 'No room has that code.',
@@ -116,13 +130,19 @@ export class WorldScene extends Phaser.Scene {
       this.sounds,
     );
 
+    this.showGreatTrees(true);
+    this.fruit.reset();
+
     const T = this.map.tileSize;
     this.tour = new ScenicPath(entry.tour.map(([x, y]) => ({ x: x * T, y: y * T })));
     this.menus = new Menus(this.settings, {
       start: (foxes, mine) => this.startGame(foxes, mine),
       playAgain: () => this.playAgain(),
       toTitle: () => this.toTitle(),
-      settingsChanged: saveSettings,
+      settingsChanged: (settings) => {
+        saveSettings(settings);
+        this.online?.shareDifficulty(settings.difficulty);
+      },
       createRoom: () => this.openRoom(null),
       joinRoom: (code) => this.openRoom(code),
       pickFox: (slot) => this.online?.room.pick(slot),
@@ -161,15 +181,17 @@ export class WorldScene extends Phaser.Scene {
   private updateRound(dt: number): void {
     const foxes = this.players.players;
     for (const p of this.players.update(dt)) {
-      const fruit = this.fruitFor(p);
-      if (fruit === null) this.trees.press(p, true);
-      else this.take(p, fruit, p.character);
+      const press = this.pressOf(p);
+      if (press.do === 'shake') this.trees.press(p, true);
+      else if (press.do === 'pickup') this.take(p, press.id, p.character);
+      else this.drop(p, press.keep, p.character);
     }
-    for (const press of this.online?.takePresses() ?? []) {
-      const p = foxes.find((f) => f.index === press.slot);
+    for (const { slot, x, y, press } of this.online?.takePresses() ?? []) {
+      const p = foxes.find((f) => f.index === slot);
       if (!p || p.stunned > 0) continue;
-      if (press.pick === null) this.trees.remoteShake(press);
-      else this.take(p, press.pick, press, GUEST_REACH);
+      if (press.do === 'shake') this.trees.remoteShake({ x, y });
+      else if (press.do === 'pickup') this.take(p, press.id, { x, y }, GUEST_REACH);
+      else this.drop(p, press.keep, { x, y });
     }
     this.trees.update(dt, true);
 
@@ -185,12 +207,12 @@ export class WorldScene extends Phaser.Scene {
     }
 
     this.fruit.update(dt);
-    this.showActions();
 
     const outcome = this.round.update(dt, this.players.teamFruit, foxes.length);
     this.online?.hostUpdate(dt);
-    if (outcome) this.endRound();
     this.cameraController.update(dt);
+    if (outcome) this.endRound();
+    else this.showActions();
   }
 
   /** The fruit this fox would pick up if its button were pressed now. */
@@ -201,7 +223,36 @@ export class WorldScene extends Phaser.Scene {
   /** One press of a fox's button over a fruit picks up just that one. */
   private take(p: LocalPlayer, fruit: number, at: Vec2, reach?: number): void {
     const kind = p.noPickup > 0 ? null : this.fruit.pickUp(fruit, { x: at.x, y: at.y }, reach);
-    if (kind) this.players.addFruit(p, kind);
+    if (!kind) return;
+    this.players.addFruit(p, kind);
+    p.noDrop = NO_DROP_AFTER_PICKUP;
+  }
+
+  /** With nothing to shake or pick up here, a fox can throw off some of its fruit to run faster. */
+  private canDrop(p: LocalPlayer): boolean {
+    return p.basket.length > 0 && p.noDrop === 0 && !p.effort && this.fruitFor(p) === null && this.trees.actionFor(p) === null;
+  }
+
+  /** What a press of this fox's button means right now. */
+  private pressOf(p: LocalPlayer): Press {
+    const id = this.fruitFor(p);
+    if (id !== null) return { do: 'pickup', id };
+    return this.canDrop(p) ? { do: 'drop', keep: keepAfterDrop(p.basket.length) } : { do: 'shake' };
+  }
+
+  /** Drop all but `keep` fruit from (x, y), behind the fox so it can run on. */
+  private drop(p: LocalPlayer, keep: number, { x, y }: Vec2): void {
+    const kinds = this.players.dropFruit(p, keep);
+    if (!kinds.length) return;
+    p.noDrop = DROP_GAP;
+    this.sounds.play('drop', { x, y });
+    this.fruit.spill({ x, y }, kinds, BEHIND[p.character.motor.facing]);
+  }
+
+  /** Is a guard close enough that a loaded fox should think about dropping fruit? */
+  private inDanger(p: LocalPlayer): boolean {
+    const { x, y } = p.character;
+    return speedStage(p.basket.length) > 0 && this.guards.guards.some((g) => Math.hypot(g.character.x - x, g.character.y - y) < DANGER_RANGE);
   }
 
   /**
@@ -211,22 +262,42 @@ export class WorldScene extends Phaser.Scene {
   private showActions(): void {
     const { players, touch } = this.players;
     const hints: FoxHint[] = [];
-    let onButton: 'shake' | 'pickup' | null = null;
+    let onButton: TouchAction | null = null;
+    const view = this.viewNow();
+    const insets = this.hintInsets();
     for (const p of players) {
       const { motor, labelY } = p.character;
       const hint = (word: FoxHint['word'], key: string | null = null) => hints.push({ index: p.index, x: motor.x, y: labelY, word, key });
       if (motor.effort === 'heave') {
-        hint(players.length > 1 ? 'help' : 'needs2');
+        const edge = edgeMarker(view, insets, { x: motor.x, y: motor.y - 10 });
+        if (edge) hints.push({ index: p.index, x: edge.x, y: edge.y, word: 'help', key: null, toward: edge });
+        else hint(players.length > 1 ? 'help' : 'needs2');
         continue;
       }
       if (p.remote || p.stunned > 0 || !p.controls) continue;
-      const action = this.fruitFor(p) !== null ? 'pickup' : this.trees.actionFor(p);
+      const action = this.fruitFor(p) !== null ? 'pickup' : (this.trees.actionFor(p) ?? (this.canDrop(p) ? 'drop' : null));
       if (action === 'otherside') hint('otherside');
       else if (action && p.controls === touch) onButton = action;
-      else if (action) hint(action, p.controls.actionKey);
+      // The fox could drop fruit most of the time, so its label only appears when that helps.
+      else if (action && (action !== 'drop' || this.inDanger(p))) hint(action, p.controls.actionKey);
     }
     touch.setAction(onButton);
     this.hints.show(hints);
+  }
+
+  /** What the camera shows after moving this frame (its own `worldView` is a frame old). */
+  private viewNow(): Rect {
+    const { scrollX, scrollY, width, height, zoom } = this.cameras.main;
+    const w = width / zoom;
+    const h = height / zoom;
+    return { x: scrollX + (width - w) / 2, y: scrollY + (height - h) / 2, w, h };
+  }
+
+  /** Room for a "HELP!" label and its arrow at the edges, clear of the panels and touch controls. */
+  private hintInsets(): Insets {
+    const { zoom } = this.cameras.main;
+    const { left, right, bottom } = this.players.touch.insets();
+    return { left: left / zoom + 26, right: right / zoom + 26, top: HUD_ROOM, bottom: bottom / zoom + 14 };
   }
 
   /** Blow the whistle when the guards set off. */
@@ -240,15 +311,22 @@ export class WorldScene extends Phaser.Scene {
   private updateGuestRound(dt: number): void {
     const online = this.online as OnlineGame;
     const [me] = this.players.update(dt);
-    const fruit = me ? this.fruitFor(me) : null;
-    if (fruit !== null) this.fruit.markAsked(fruit);
-    else if (me) this.trees.press(me, false);
-    online.guestUpdate(dt, me ? (fruit ?? 'shake') : null);
+    const press = me ? this.pressOf(me) : null;
+    if (me && press?.do === 'shake') this.trees.press(me, false);
+    if (me && press?.do === 'pickup') {
+      this.fruit.markAsked(press.id);
+      me.noDrop = NO_DROP_AFTER_PICKUP;
+    }
+    if (me && press?.do === 'drop') {
+      this.sounds.play('drop', me.character);
+      me.noDrop = DROP_GAP;
+    }
+    online.guestUpdate(dt, press);
     this.trees.update(dt, false);
-    this.showActions();
     this.watchGuards();
     this.guards.follow(dt);
     this.cameraController.update(dt);
+    this.showActions();
     byId('net-status').hidden = !online.stale;
   }
 
@@ -324,7 +402,7 @@ export class WorldScene extends Phaser.Scene {
     this.registry.set(HUD_REGISTRY_KEY, { players: this.players, round: this.round, guards } satisfies HudState);
   }
 
-  /** Great trees take two foxes, so they only appear when there are at least two. */
+  /** Great trees take two foxes, so they only appear when there are at least two; the trees for solo games take their place otherwise. */
   private showGreatTrees(present: boolean): void {
     this.fruit.setGreatTrees(present);
     this.nav.refresh();
@@ -377,15 +455,31 @@ export class WorldScene extends Phaser.Scene {
         this.players.startOnline(slots, room.me);
         this.beginRound(guards);
       },
+      () => this.showLobby(),
     );
+  }
+
+  private showLobby(): void {
+    if (!this.online || !this.inMenu) return;
+    const { room, hostDifficulty } = this.online;
+    this.menus.showLobby({
+      code: room.code,
+      members: room.members,
+      me: room.me,
+      host: room.host,
+      difficulty: room.isHost ? this.settings.difficulty : hostDifficulty,
+    });
   }
 
   /** Someone joined or left. */
   private roomChanged(): void {
-    const room = this.online?.room;
-    if (!room) return;
+    const { online } = this;
+    if (!online) return;
+    const { room } = online;
     if (this.inMenu) {
-      this.menus.showLobby({ code: room.code, members: room.members, me: room.me, host: room.host });
+      // Tell everyone, including whoever has just joined.
+      online.shareDifficulty(this.settings.difficulty);
+      this.showLobby();
       return;
     }
     if (!room.isHost || this.round.over) return;
@@ -455,6 +549,7 @@ export class WorldScene extends Phaser.Scene {
           anim: p.character.sprite.anims.currentAnim?.key ?? null,
           texture: p.character.sprite.texture.key,
           basketFrame: p.character.basketFrame,
+          tiredFrame: p.character.tiredFrame,
           foxFrame: Number(p.character.sprite.frame.name),
           tag: p.character.tagFrame,
           ...p.character.motor.snapshot(),

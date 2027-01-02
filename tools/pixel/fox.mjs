@@ -9,8 +9,8 @@ import { Img } from './canvas.mjs';
 export const FRAME_W = 24;
 export const FRAME_H = 22;
 /** Where the 16x20 drawing sits inside its frame. */
-const PAD_X = 4;
-const PAD_Y = 2;
+export const PAD_X = 4;
+export const PAD_Y = 2;
 export const DIRECTIONS = ['down', 'up', 'left', 'right'];
 
 export const SCARF_TEAL = { s: '#3cc0b4', S: '#238a86' };
@@ -42,7 +42,7 @@ function palette(scarf = SCARF_TEAL) {
 // --- base art -------------------------------------------------------------------
 // Rows 0..16 are head + body; feet are drawn procedurally at rows 17-18.
 
-const DOWN_BODY = [
+export const DOWN_BODY = [
   '..oo........oo..',
   '.oOOo......oOOo.',
   '.oOpOo....oOpOo.',
@@ -103,7 +103,7 @@ const UP_TAIL = [
 ];
 const UP_TAIL_Y = 11;
 
-const SIDE_BODY = [
+export const SIDE_BODY = [
   // facing right
   '.....oo...oo....',
   '....oOOo.oOOo...',
@@ -266,6 +266,16 @@ const ARMS = ['ooooo.', 'OOObbo', 'ooOObo', '..ooo.'];
 /** Shake: rock back and forth. Heave: lean in, hold and tremble, slip back. */
 export function effortPose(mode, f) {
   return mode === 'heave' ? { lean: [0, 1, 0, 1][f], dip: [1, 1, 1, 0][f] } : { lean: [-1, 0, 1, 0][f], dip: f % 2 ? -1 : 0 };
+}
+
+/** How far the head is from its usual place in a frame of the sheet (see composeFrame and composeEffort). */
+export function headOffset(row, i) {
+  const f = i % 4;
+  if (row >= 4) {
+    const { lean, dip } = effortPose(i < 4 ? 'shake' : 'heave', f);
+    return { dx: lean, dy: dip };
+  }
+  return { dx: 0, dy: i < 4 ? (f === 1 ? 1 : 0) : f % 2 ? -1 : 0 };
 }
 
 /**

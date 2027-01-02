@@ -197,7 +197,6 @@ const FRUIT_TREES: [ObjectKind, number, number][] = [
   ['tree_cherry', 24.5, 26.6], // between the two walls
   ['tree_pear', 49.5, 8], // north homes
   ['tree_cherry', 76.5, 18.8], // in the maze
-  ['tree_peach', 102, 10.8], // on the island
   ['tree_orange', 40, 44.3], // under the corner wall
   ['tree_pear', 18.5, 46.6], // above the big pond
   ['tree_apple', 13, 66.8], // bottom-left corner
@@ -209,10 +208,10 @@ const FRUIT_TREES: [ObjectKind, number, number][] = [
 
 /** Great trees, which two foxes shake together. Each needs room on both sides. */
 const GREAT_TREES: [ObjectKind, number, number][] = [
-  ['great_apple', 42.5, 28.6], // inside the big corner wall
   ['great_orange', 60, 8.2], // north lawn
   ['great_cherry', 31.5, 41], // above the big pond
   ['great_peach', 98.5, 64.4], // south-east lawn
+  ['great_peach', 102, 10.8], // on the island
 ];
 
 function placeFruitTrees(b: MapBuilder): void {
@@ -220,6 +219,8 @@ function placeFruitTrees(b: MapBuilder): void {
     b.place(kind, x, y, { force: true });
     b.reserve(x - 3.6, y - 1.6, x + 3.6, y + 2.8);
   }
+  // Great trees are left out of solo games, which would leave the island bare.
+  b.place('solo_peach', 102, 10.8, { force: true });
   for (const [kind, x, y] of FRUIT_TREES) {
     b.place(kind, x, y, { force: true });
     // Room to shake it and for fruit to land.

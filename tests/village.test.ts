@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PIP } from '../src/characters/characterDefs.ts';
-import { fruitOfTree, isGreatTree } from '../src/fruit/fruitCatalog.ts';
+import { fruitOfTree, isGreatTree, isSoloTree } from '../src/fruit/fruitCatalog.ts';
 import { NavGrid } from '../src/guards/NavGrid.ts';
 import { worldColliders } from '../src/world/objectCatalog.ts';
 import { buildVillageMap } from '../src/world/VillageLayout.ts';
@@ -82,4 +82,11 @@ test('the island can only be reached over its bridges, and the maze only from th
   };
   assert.ok(!reaches(nav([], true), 100, 11));
   assert.ok(!reaches(nav([{ x: 79 * T, y: 9.5 * T, w: 11 * T, h: T }]), 76.5, 19.3));
+});
+
+test('the island has a tree for two foxes, or an ordinary one in solo games', () => {
+  const island = map.objects.filter((o) => fruitOfTree(o.kind) && o.x > 96 * 16 && o.x < 108 * 16 && o.y < 14 * 16);
+  assert.equal(island.length, 2);
+  assert.equal(island.filter((o) => isGreatTree(o.kind)).length, 1);
+  assert.equal(island.filter((o) => isSoloTree(o.kind)).length, 1);
 });

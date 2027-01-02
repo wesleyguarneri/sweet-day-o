@@ -1261,14 +1261,9 @@ function miniApple() {
   });
 }
 
-/** An apple dropping into a woven basket that already holds fruit. */
-export function pickUpIcon() {
-  const img = new Img(40, 40);
-  const fruit = (kind, x, y) => img.blit(fruitSprite(kind), x, y);
-  fruit('orange', 6, 14);
-  fruit('pear', 22, 13);
-  fruit('apple', 14, 15);
-  const basket = compose(40, 40, {
+/** The basket on the action icons, in the lower half of a 40x40 picture. */
+function iconBasket() {
+  return compose(40, 40, {
     draw: (layer) => {
       for (let y = 23; y <= 36; y++) {
         const half = 15 - (y - 23) * 0.32;
@@ -1282,11 +1277,34 @@ export function pickUpIcon() {
       layer.hline(3, 36, 23, HAY[0]);
     },
   });
+}
+
+/** An apple dropping into a woven basket that already holds fruit. */
+export function pickUpIcon() {
+  const img = new Img(40, 40);
+  const fruit = (kind, x, y) => img.blit(fruitSprite(kind), x, y);
+  fruit('orange', 6, 14);
+  fruit('pear', 22, 13);
+  fruit('apple', 14, 15);
+  const basket = iconBasket();
   img.blit(basket, 0, 0);
   fruit('apple', 14, 1);
   // Falling marks beside the apple.
   for (const x of [10, 29]) img.vline(x, 2, 7, CREAM);
   for (const x of [7, 32]) img.vline(x, 5, 9, CREAM);
+  return img;
+}
+
+/** Fruit falling out of the basket: the touch button's "drop" picture. */
+export function dropIcon() {
+  const img = new Img(40, 40);
+  const fruit = (kind, x, y) => img.blit(fruitSprite(kind), x, y);
+  fruit('orange', 9, 0);
+  fruit('apple', 19, 0);
+  img.blit(iconBasket(), 0, -14);
+  fruit('pear', 3, 26);
+  fruit('apple', 14, 28);
+  fruit('peach', 25, 26);
   return img;
 }
 

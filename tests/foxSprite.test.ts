@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BASKET, PIP } from '../src/characters/characterDefs.ts';
+import { BASKET, PIP, TIRED } from '../src/characters/characterDefs.ts';
 import { buildBasketSheet } from '../tools/pixel/basket.mjs';
+import { buildTiredSheet } from '../tools/pixel/tired.mjs';
 import { buildFoxSheet } from '../tools/pixel/fox.mjs';
 
 test('no fox frame is cut off: its edge pixels are all empty', () => {
@@ -29,4 +30,13 @@ test('the basket has a frame for every fox frame in each state, and none is cut 
       if (x % w > 0 && x % w < w - 1 && y % h > 0 && y % h < h - 1) continue;
       assert.equal(sheet.get(x, y)[3], 0, `frame ${Math.floor(x / w)},${Math.floor(y / h)} touches its edge`);
     }
+});
+
+test('tired faces only ever cover the fox itself, in every frame', () => {
+  const fox = buildFoxSheet();
+  const tired = buildTiredSheet();
+  assert.equal(TIRED.framesPerLevel, PIP.framesPerRow * 6);
+  assert.equal(TIRED.puffEvery.length, TIRED.levels);
+  assert.deepEqual([tired.w, tired.h], [fox.w, fox.h * TIRED.levels]);
+  for (let y = 0; y < tired.h; y++) for (let x = 0; x < tired.w; x++) if (tired.get(x, y)[3]) assert.equal(fox.get(x, y % fox.h)[3], 255, `${x},${y}`);
 });

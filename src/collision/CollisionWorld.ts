@@ -11,7 +11,7 @@
 
 import { type Rect, type Vec2, contains, containsPoint, intersects, offset } from './geometry.ts';
 
-export type SolidTag = 'tree' | 'greattree' | 'rock' | 'building' | 'fence' | 'prop' | 'plant' | 'hedge' | 'boundary' | 'water';
+export type SolidTag = 'tree' | 'greattree' | 'solotree' | 'rock' | 'building' | 'fence' | 'prop' | 'plant' | 'hedge' | 'boundary' | 'water';
 
 export interface StaticSolid {
   rect: Rect;

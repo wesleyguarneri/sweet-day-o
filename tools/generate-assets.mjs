@@ -12,9 +12,10 @@ import { fileURLToPath } from 'node:url';
 import { encodePng } from './pixel/png.mjs';
 import { Img } from './pixel/canvas.mjs';
 import { buildTileset } from './pixel/tiles.mjs';
-import { buildObjectSprites, packAtlas, pickUpIcon, shakeIcon } from './pixel/objects.mjs';
+import { buildObjectSprites, packAtlas, dropIcon, pickUpIcon, shakeIcon } from './pixel/objects.mjs';
 import { buildFoxSheet } from './pixel/fox.mjs';
 import { buildBasketSheet } from './pixel/basket.mjs';
+import { buildTiredSheet } from './pixel/tired.mjs';
 import { buildGuardSheet } from './pixel/guard.mjs';
 import { buildUiSprites, soundIcon } from './pixel/ui.mjs';
 import { PLAYER_COLORS } from './pixel/palette.mjs';
@@ -66,11 +67,15 @@ const basket = buildBasketSheet();
 save('basket.png', basket);
 preview('basket.png', basket, 2);
 
+const tired = buildTiredSheet();
+save('tired.png', tired);
+preview('tired.png', tired, 4);
+
 const guard = buildGuardSheet();
 save('guard.png', guard);
 preview('guard.png', guard, 6);
 
-for (const [name, icon] of [['action_shake.png', shakeIcon()], ['action_pickup.png', pickUpIcon()], ['sound_on.png', soundIcon(true)], ['sound_off.png', soundIcon(false)]]) {
+for (const [name, icon] of [['action_shake.png', shakeIcon()], ['action_pickup.png', pickUpIcon()], ['action_drop.png', dropIcon()], ['sound_on.png', soundIcon(true)], ['sound_off.png', soundIcon(false)]]) {
   save(name, icon);
   preview(name, icon, 8, '#4b5a42');
 }

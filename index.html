@@ -24,6 +24,7 @@
       <button id="action" type="button" tabindex="-1" aria-label="No action">
         <span id="action-shake" class="action" hidden><img src="/assets/action_shake.png" alt="" />Shake</span>
         <span id="action-pickup" class="action" hidden><img src="/assets/action_pickup.png" alt="" />Pick up</span>
+        <span id="action-drop" class="action" hidden><img src="/assets/action_drop.png" alt="" />Drop</span>
       </button>
     </div>
     <p id="net-status" role="status" hidden>Waiting for the host…</p>
@@ -75,6 +76,8 @@
         <p>Pick a free number to change which fox you are.</p>
         <ul id="lobby-foxes" aria-label="Players"></ul>
         <p id="lobby-hint" role="status"></p>
+        <p id="lobby-difficulty-note" aria-live="polite" hidden></p>
+        <button id="lobby-difficulty" class="button" type="button">Difficulty: <span id="lobby-difficulty-state" aria-live="polite">Normal</span></button>
         <button id="lobby-start" class="button" type="button">Start game</button>
         <button id="lobby-leave" class="button" type="button">Leave room</button>
       </div>

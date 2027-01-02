@@ -13,6 +13,7 @@ export const FRUIT_TREES: Partial<Record<ObjectKind, FruitKind>> = {
   tree_pear: 'pear',
   tree_cherry: 'cherry',
   tree_peach: 'peach',
+  solo_peach: 'peach',
   great_apple: 'apple',
   great_orange: 'orange',
   great_pear: 'pear',
@@ -23,6 +24,11 @@ export const FRUIT_TREES: Partial<Record<ObjectKind, FruitKind>> = {
 /** Great trees bear far more, but only give way to two foxes, one on each side. */
 export function isGreatTree(kind: ObjectKind): boolean {
   return kind.startsWith('great_');
+}
+
+/** Ordinary trees that are only there when the great trees aren't. */
+export function isSoloTree(kind: ObjectKind): boolean {
+  return kind.startsWith('solo_');
 }
 
 export function fruitOfTree(kind: ObjectKind): FruitKind | null {

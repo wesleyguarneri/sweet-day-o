@@ -7,6 +7,7 @@ import { carrySpeed } from '../src/game/carrySpeed.ts';
 import { clearLine } from '../src/collision/sweep.ts';
 import { GUARD_COUNT } from '../src/game/Round.ts';
 import { fruitOfTree } from '../src/fruit/fruitCatalog.ts';
+import { FRUIT_TUNING } from '../src/fruit/fruitCatalog.ts';
 import { scatterSpots } from '../src/fruit/scatter.ts';
 import { type FoxInfo, GuardBrain, type GuardWorld } from '../src/guards/GuardBrain.ts';
 import { DIFFICULTIES, type Difficulty, GUARD_ABILITY, GUARD_TUNING } from '../src/guards/guardTuning.ts';
@@ -207,4 +208,19 @@ test('the easier the setting, the further a running fox gets from a guard, whate
     assert.ok(easy > normal + 15 && normal > hard + 15, `${carried}: ${easy}, ${normal}, ${hard}`);
     assert.ok(normal > 40, 'on Normal a fox that keeps running gets clear');
   }
+});
+
+test('dropped fruit lands behind the fox and out of reach; against a wall it lands elsewhere', () => {
+  const world = new CollisionWorld({ x: 0, y: 0, w: 400, h: 400 });
+  const box = PIP.motor.hitbox;
+  for (const toward of [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }]) {
+    const spots = scatterSpots(world, box, { x: 200, y: 200 }, 15, Math.random, toward);
+    assert.equal(spots.length, 15);
+    for (const s of spots) {
+      const d = { x: s.x - 200, y: s.y - 200 };
+      assert.ok(d.x * toward.x + d.y * toward.y > 0, 'behind');
+      assert.ok(Math.hypot(d.x, d.y) > FRUIT_TUNING.pickupRadius, 'not under the fox');
+    }
+  }
+  for (const s of scatterSpots(world, box, { x: 10, y: 200 }, 5, Math.random, { x: -1, y: 0 })) assert.ok(s.x > 0);
 });

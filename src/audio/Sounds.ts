@@ -4,7 +4,7 @@
 import type { Rect, Vec2 } from '../collision/geometry.ts';
 
 export type SoundName =
-  | 'click' | 'start' | 'guards' | 'shake' | 'strain' | 'greatShake' | 'land' | 'pickup' | 'alert' | 'caught' | 'win' | 'lose';
+  | 'click' | 'start' | 'guards' | 'shake' | 'strain' | 'greatShake' | 'land' | 'pickup' | 'drop' | 'alert' | 'caught' | 'win' | 'lose';
 
 /** How far outside the view (px) a sound can still be heard. */
 const EARSHOT = 120;
@@ -113,6 +113,36 @@ export class Sounds {
     source.start(env.from, Math.random() * 0.5, seconds + 0.02);
   }
 
+  /** A branch of leaves swept one way: a hiss that swells and fades. */
+  private swish(frequency: number, seconds: number, volume: number, delay: number): void {
+    const c = this.context as AudioContext;
+    const from = c.currentTime + delay;
+    const source = c.createBufferSource();
+    source.buffer = this.noise;
+    const filter = c.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = 0.6;
+    filter.frequency.setValueAtTime(frequency * 0.7, from);
+    filter.frequency.linearRampToValueAtTime(frequency, from + seconds * 0.4);
+    filter.frequency.linearRampToValueAtTime(frequency * 0.6, from + seconds);
+    const out = c.createGain();
+    out.gain.setValueAtTime(0, from);
+    out.gain.linearRampToValueAtTime(volume, from + seconds * 0.35);
+    out.gain.linearRampToValueAtTime(0, from + seconds);
+    source.connect(filter).connect(out).connect(this.master as GainNode);
+    source.start(from, Math.random() * 0.4, seconds + 0.02);
+  }
+
+  /** Leaves brushing past each other: `sweeps` back and forth, with lots of tiny crackles at random moments. */
+  private leaves(sweeps: number, gap: number, pitch: number, volume: number): void {
+    for (let i = 0; i < sweeps; i++) this.swish(pitch * (i % 2 ? 0.8 : 1), gap * 1.7, volume * (1 - (i / sweeps) * 0.5), i * gap);
+    const crackles = Math.round(sweeps * 7);
+    for (let i = 0; i < crackles; i++) {
+      const at = Math.random();
+      this.rustle(pitch * (1 + Math.random()), 0.015 + Math.random() * 0.03, volume * (0.3 + Math.random() * 0.6) * (1 - at * 0.6), at * sweeps * gap);
+    }
+  }
+
   private notes(pitches: readonly number[], gap: number, seconds: number, volume: number): void {
     pitches.forEach((p, i) => this.tone('triangle', p, p, seconds, volume, i * gap));
   }
@@ -124,19 +154,23 @@ export class Sounds {
     guards: (v) => {
       for (const d of [0, 0.16]) this.tone('sine', 1500, 1750, d ? 0.35 : 0.12, 0.22 * v, d);
     },
-    shake: (v) => [3200, 2400, 3600].forEach((f, i) => this.rustle(f, 0.13, 0.4 * v, i * 0.09)),
+    shake: (v) => this.leaves(4, 0.11, 4200, 0.45 * v),
     strain: (v) => {
       this.tone('sawtooth', 95 + Math.random() * 15, 140, 0.22, 0.07 * v);
-      this.rustle(2000, 0.16, 0.14 * v, 0.05);
+      this.leaves(1, 0.16, 3200, 0.16 * v);
     },
     greatShake: (v) => {
       this.tone('sine', 110, 45, 0.4, 0.6 * v);
-      [2600, 1800, 3200, 2200, 2900].forEach((f, i) => this.rustle(f, 0.22, 0.5 * v, i * 0.09));
+      this.leaves(7, 0.13, 3300, 0.6 * v);
     },
     land: (v) => this.tone('sine', 190, 85, 0.09, 0.3 * v),
     pickup: (v) => {
       const p = 620 * (1 + Math.random() * 0.12);
       this.tone('triangle', p, p * 1.6, 0.1, 0.35 * v);
+    },
+    drop: (v) => {
+      this.tone('triangle', 560, 260, 0.14, 0.32 * v);
+      this.rustle(1500, 0.12, 0.2 * v);
     },
     alert: (v) => {
       this.tone('square', 880, 880, 0.07, 0.1 * v);

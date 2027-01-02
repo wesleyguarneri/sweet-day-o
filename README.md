@@ -16,7 +16,7 @@ npm run dev        # http://localhost:5173
 
 ### Controls
 
-| Fox | Move | Shake a tree / pick up fruit |
+| Fox | Move | Shake a tree / pick up / drop fruit |
 | --- | ---- | ---------------------------- |
 | P1 | W A S D | Space |
 | P2 | ↑ ← ↓ → | Enter |
@@ -25,7 +25,7 @@ npm run dev        # http://localhost:5173
 | Any fox nobody is using | Gamepad stick or d-pad | A (bottom button) |
 
 - **Phones and tablets:** a control stick (bottom left) moves your fox and a button (bottom
-  right) shakes trees. It shows a **Shake** or **Pick up**
+  right) shakes trees. It shows a **Shake**, **Pick up** or **Drop**
   picture when there is something to do, and is empty otherwise. Held sideways, they sit at the left and right edges. They appear only on
   touch devices, during a round. If several foxes share the phone, you choose which is yours first.
 - **Menus:** use the mouse or touch, or any control set: move to choose, shake to confirm.
@@ -45,12 +45,20 @@ npm run dev        # http://localhost:5173
   side of the trunk and all its fruit falls. Trees without fruit can't be shaken.
 - **Great trees:** four huge trees bear 8 to 10 fruit each, but need two foxes, one on each side. The
   first to press struggles and calls for help until the second presses on the other side; then all the
-  fruit falls at once. Walking away lets go. They only appear with two or more foxes.
+  fruit falls at once. Walking away lets go. If the struggling fox is out of your view, its **HELP!** label
+  waits at the edge of your screen with an arrow pointing the way. One is always on the island in the north-east pond. They only appear with
+  two or more foxes; in solo games the island has an ordinary tree instead.
 - **Hints:** with a keyboard or gamepad, a label over the fox shows the key and what it does right now.
 - **Collecting:** stand over fruit on the ground and press the same button. Each press picks up one
   fruit, so tap quickly to clear a pile. The panels in the top-right show each player's count.
 - **Speed:** foxes have four speeds: fastest with 0–9 fruit, then slower at 10, 25 and 40. The basket
-  on the fox's back looks fuller and heavier at each step, and the bars in each player's panel show the speed. Being caught empties the basket, so the fox is fast again.
+  on the fox's back looks fuller and heavier at each step, and the bars in each player's panel show the speed.
+  The fox tires at the same steps: it pants, then its cheeks redden, then its whole face is flushed and it huffs quickly. Being caught empties the basket, so the fox is fast again.
+- **Dropping:** with nothing to shake or pick up, the same button drops fruit behind the fox: just enough
+  to reach the next faster speed, or one at a time when it's already at its fastest. Dropped fruit
+  doesn't count towards the goal until someone picks it up again. Right after picking up or shaking,
+  the button won't drop anything for a moment, so quick taps are safe. With a keyboard or gamepad, the
+  **Drop** label only appears when a guard is near and dropping would make the fox faster.
 - **Regrowth:** picked spots regrow fruit after 30 s. Besides the great trees, the map has 13 fruit trees: apple, cherry,
   orange, peach and pear, with 3 fruit (60% of trees), 4 (30%) or 5 (10%),
   rolled again every round.
@@ -66,8 +74,8 @@ npm run dev        # http://localhost:5173
 4. The host starts the game, and **Play again** starts another round with everyone in the room.
 
 Each person controls one fox with any of the controls above and has their own camera, so foxes can
-split up. Friends can join between rounds, not during one. The host's Settings decide whether there
-are guards.
+split up. Friends can join between rounds, not during one. The host picks the difficulty in the waiting
+room, where everyone can see it, and the host's Settings decide whether there are guards.
 
 The host's browser runs the guards, fruit and clock, so the host should keep the game's tab visible:
 browsers pause hidden tabs. The room closes when the host leaves.

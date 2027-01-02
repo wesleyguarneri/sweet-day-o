@@ -6,6 +6,7 @@
 // dropped instead of reaching the game.
 
 import type { Effort } from '../characters/CharacterMotor.ts';
+import { DIFFICULTIES, type Difficulty } from '../guards/guardTuning.ts';
 import type { Direction } from '../characters/movement.ts';
 
 export const FACINGS: readonly Direction[] = ['down', 'up', 'left', 'right'];
@@ -53,7 +54,13 @@ export interface Snapshot {
   fruit?: FruitRows;
 }
 
-export type HostMessage = BeginMessage | Snapshot;
+/** Waiting for a round: what the host has chosen. */
+export interface LobbyMessage {
+  k: 'lobby';
+  difficulty: Difficulty;
+}
+
+export type HostMessage = BeginMessage | Snapshot | LobbyMessage;
 
 export interface GuestMessage {
   k: 'fox';
@@ -64,6 +71,8 @@ export interface GuestMessage {
   shake: boolean;
   /** …or, over a fruit, pressed to pick up the fruit with this id. */
   pick?: number;
+  /** …or pressed to drop fruit, keeping this many. */
+  drop?: number;
 }
 
 const isNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -76,6 +85,7 @@ const isMotion = (v: number): boolean => MOTIONS[v] !== undefined;
 export function readHostMessage(d: unknown): HostMessage | null {
   if (typeof d !== 'object' || d === null) return null;
   const m = d as Partial<Record<string, unknown>>;
+  if (m.k === 'lobby') return DIFFICULTIES.some((x) => x === m.difficulty) ? (d as LobbyMessage) : null;
   if (!isNumber(m.round)) return null;
   if (m.k === 'begin') {
     const ok = Array.isArray(m.slots) && m.slots.length <= 5 && m.slots.every((s) => [0, 1, 2, 3, 4].includes(s as number)) && isNumber(m.guards);
@@ -98,6 +108,7 @@ export function readGuestMessage(d: unknown): GuestMessage | null {
   const m = d as Partial<GuestMessage>;
   if (m.k !== 'fox' || !isNumber(m.round) || typeof m.shake !== 'boolean') return null;
   if (m.pick !== undefined && !isNumber(m.pick)) return null;
+  if (m.drop !== undefined && !(Number.isInteger(m.drop) && (m.drop as number) >= 0)) return null;
   return isRow(m.pose, 4) && isFacing((m.pose as number[])[2]) && isMotion((m.pose as number[])[3]) ? (d as GuestMessage) : null;
 }
 

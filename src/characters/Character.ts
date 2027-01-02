@@ -6,10 +6,11 @@ import Phaser from 'phaser';
 import type { CollisionWorld } from '../collision/CollisionWorld.ts';
 import type { Rect, Vec2 } from '../collision/geometry.ts';
 import { DEPTH } from '../config/gameConfig.ts';
+import { ASSET_KEYS } from '../assets/assetManifest.ts';
 import type { MovementSource } from '../input/MovementSource.ts';
 import { characterAnimKey } from './CharacterAnimations.ts';
 import { CharacterMotor, type Effort } from './CharacterMotor.ts';
-import { BASKET, type CharacterDef } from './characterDefs.ts';
+import { BASKET, TIRED, type CharacterDef } from './characterDefs.ts';
 import type { Direction } from './movement.ts';
 
 /** How long a fox takes to hop to the side of a trunk (s). */
@@ -27,6 +28,10 @@ export class Character {
   private hopLeft = 0;
   private basket: Phaser.GameObjects.Image | null = null;
   private basketLevel = 0;
+  /** Tired face over the fox's own. */
+  private face: Phaser.GameObjects.Image | null = null;
+  private tired = 0;
+  private puffIn = 0;
 
   constructor(scene: Phaser.Scene, def: CharacterDef, world: CollisionWorld, x: number, y: number) {
     this.def = def;
@@ -80,7 +85,7 @@ export class Character {
       this.basket = this.sprite.scene.add.image(0, 0, BASKET.textureKey, 0);
       this.basket.setOrigin(BASKET.anchor.x / BASKET.frameWidth, BASKET.anchor.y / BASKET.frameHeight);
       // Step in time with the fox.
-      for (const e of [Phaser.Animations.Events.ANIMATION_START, Phaser.Animations.Events.ANIMATION_UPDATE]) this.sprite.on(e, this.syncBasket, this);
+      for (const e of [Phaser.Animations.Events.ANIMATION_START, Phaser.Animations.Events.ANIMATION_UPDATE]) this.sprite.on(e, this.syncOverlays, this);
     } else if (level === this.basketLevel) return;
     this.basketLevel = level;
     this.syncBasket();
@@ -89,6 +94,46 @@ export class Character {
   setAlpha(alpha: number): void {
     this.sprite.setAlpha(alpha);
     this.basket?.setAlpha(alpha);
+    this.face?.setAlpha(alpha);
+  }
+
+  /** Look this worn out (see tiredLevel in game/carrySpeed.ts). */
+  setTired(level: number): void {
+    if (level === this.tired) return;
+    if (!this.face) {
+      this.face = this.sprite.scene.add.image(0, 0, TIRED.textureKey, 0).setAlpha(this.sprite.alpha);
+      this.face.setOrigin(this.def.anchor.x / this.def.frameWidth, this.def.anchor.y / this.def.frameHeight);
+    }
+    if (level > this.tired) this.puffIn = 0;
+    this.tired = level;
+    this.syncOverlays();
+  }
+
+  /** A tired fox huffs, more often the heavier its load. */
+  breathe(dt: number): void {
+    if (this.tired === 0) return;
+    this.puffIn -= dt;
+    if (this.puffIn > 0) return;
+    this.puffIn = TIRED.puffEvery[this.tired - 1];
+    const { facing } = this.motor;
+    const side = facing === 'left' ? -1 : 1;
+    const sideways = facing === 'left' || facing === 'right';
+    const x = Math.round(this.sprite.x) + (sideways ? side * 10 : 6);
+    const y = Math.round(this.sprite.y) - (facing === 'up' ? 14 : 9);
+    const { scene } = this.sprite;
+    const puff = scene.add.image(x, y, ASSET_KEYS.objects, 'puff').setAlpha(0.95);
+    puff.setDepth(this.sprite.depth + (facing === 'up' ? -0.002 : 0.002));
+    scene.tweens.add({ targets: puff, x: x + side * 7, y: y - 5, alpha: 0, scale: 1.4, duration: 480, ease: 'Quad.easeOut', onComplete: () => puff.destroy() });
+  }
+
+  /** Keep what's drawn over the fox in step with its animation. */
+  private syncOverlays(): void {
+    this.syncBasket();
+    if (!this.face) return;
+    this.face.setVisible(this.tired > 0);
+    if (this.tired === 0) return;
+    this.face.setFrame((this.tired - 1) * TIRED.framesPerLevel + Number(this.sprite.frame.name));
+    this.face.setPosition(this.sprite.x, this.sprite.y).setDepth(this.sprite.depth + 0.0005);
   }
 
   private syncBasket(): void {
@@ -97,6 +142,11 @@ export class Character {
     this.basket.setPosition(this.sprite.x, this.sprite.y);
     // On the fox's back: behind it when it faces us, otherwise in front.
     this.basket.setDepth(this.sprite.depth + (this.motor.facing === 'down' ? -0.001 : 0.001));
+  }
+
+  /** Frame the tired face shows, or null when the fox is fresh. */
+  get tiredFrame(): number | null {
+    return this.face?.visible ? Number(this.face.frame.name) : null;
   }
 
   /** Frame the basket shows, or null without one. */
@@ -157,6 +207,7 @@ export class Character {
   destroy(): void {
     this.sprite.destroy();
     this.basket?.destroy();
+    this.face?.destroy();
     this.tag?.destroy();
   }
 
@@ -196,6 +247,6 @@ export class Character {
       this.sprite.anims.play({ key, startFrame });
       this.animKey = key;
     }
-    this.syncBasket();
+    this.syncOverlays();
   }
 }
