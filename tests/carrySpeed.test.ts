@@ -8,7 +8,7 @@ import { GUARD_ABILITY, GUARD_TUNING } from '../src/guards/guardTuning.ts';
 
 test('foxes have four speeds, slower the more they carry', () => {
   assert.equal(SPEED_STAGES.length, 4);
-  assert.deepEqual([0, 9, 10, 24, 25, 39, 40, 150].map(speedStage), [0, 0, 1, 1, 2, 2, 3, 3]);
+  assert.deepEqual([0, 9, 10, 24, 25, 34, 35, 150].map(speedStage), [0, 0, 1, 1, 2, 2, 3, 3]);
   const scales = SPEED_STAGES.map((s) => s.scale);
   assert.deepEqual(scales, [...scales].sort((a, b) => b - a));
   assert.equal(new Set(scales).size, 4);
@@ -32,7 +32,7 @@ test('the load changes how far a fox really gets', () => {
 });
 
 test('the basket looks fuller exactly when the fox gets slower', () => {
-  assert.deepEqual([0, 1, 9, 10, 24, 25, 39, 40, 150].map(basketLevel), [0, 1, 1, 2, 2, 3, 3, 4, 4]);
+  assert.deepEqual([0, 1, 9, 10, 24, 25, 34, 35, 150].map(basketLevel), [0, 1, 1, 2, 2, 3, 3, 4, 4]);
 });
 
 test('a fox pants and blushes as it gets slower, and is red in the face from 35 fruit', () => {

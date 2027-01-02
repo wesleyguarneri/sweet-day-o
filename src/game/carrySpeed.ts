@@ -12,7 +12,7 @@ export interface SpeedStage {
 export const SPEED_STAGES: readonly SpeedStage[] = [
   { upTo: 9, scale: 1.12 }, // 94 px/s
   { upTo: 24, scale: 1 }, // 84
-  { upTo: 39, scale: 0.92 }, // 77
+  { upTo: 34, scale: 0.92 }, // 77
   { upTo: Infinity, scale: 0.84 }, // 71
 ];
 
@@ -30,10 +30,7 @@ export function basketLevel(carried: number): number {
   return carried === 0 ? 0 : speedStage(carried) + 1;
 }
 
-/** From this much fruit a fox's whole face is red: a little before its last slowdown. */
-export const RED_FACE_FROM = 35;
-
-/** How worn out a fox looks: 0 = fresh, 1 = panting, 2 = red cheeks (each as its load slows it down), 3 = red in the face. */
+/** How worn out a fox looks, one step each time its load slows it down: 0 = fresh, 1 = panting, 2 = red cheeks, 3 = red in the face. */
 export function tiredLevel(carried: number): number {
-  return carried >= RED_FACE_FROM ? 3 : speedStage(carried);
+  return speedStage(carried);
 }

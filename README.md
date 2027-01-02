@@ -55,9 +55,9 @@ npm run dev        # http://localhost:5173
 - **Hints:** with a keyboard or gamepad, a label over the fox shows the key and what it does right now.
 - **Collecting:** stand on or close to fruit on the ground and press the same button. Each press picks up one
   fruit, so tap quickly to clear a pile. The panels in the top-right show each player's count.
-- **Speed:** foxes have four speeds: fastest with 0–9 fruit, then slower at 10, 25 and 40. The basket
+- **Speed:** foxes have four speeds: fastest with 0–9 fruit, then slower at 10, 25 and 35. The basket
   on the fox's back looks fuller and heavier at each step, and the bars in each player's panel show the speed.
-  The fox tires too: it pants from 10, its cheeks redden from 25, and from 35 its whole face is red and it huffs quickly. Being caught empties the basket, so the fox is fast again.
+  The fox tires at the same steps: it pants, then its cheeks redden, then its whole face is red and it huffs quickly. Being caught empties the basket, so the fox is fast again.
 - **Dropping:** with nothing to shake or pick up, the same button drops fruit behind the fox, one per
   press, so a fox being chased can tap quickly to lose weight and speed up. Dropped fruit doesn't count towards the goal until someone picks it up again. Right after picking up or shaking,
   the button won't drop anything for a moment, so quick taps are safe. With a keyboard or gamepad, the
