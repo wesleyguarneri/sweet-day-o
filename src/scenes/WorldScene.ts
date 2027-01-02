@@ -29,6 +29,7 @@ import { byId } from '../ui/dom.ts';
 import { type Insets, edgeMarker } from '../ui/edgeMarker.ts';
 import { type FoxHint, FoxHints } from '../ui/FoxHints.ts';
 import { Menus } from '../ui/Menus.ts';
+import { ConfettiCanvas } from '../ui/ConfettiCanvas.ts';
 import { setUpMenuButton } from '../ui/MenuButton.ts';
 import { setUpSoundButton } from '../ui/SoundButton.ts';
 import { AmbientLife } from '../world/AmbientLife.ts';
@@ -88,6 +89,9 @@ export class WorldScene extends Phaser.Scene {
   private tour!: ScenicPath;
   private tourDistance = 0;
   /** People who ask their system for less motion get a still view. */
+  private readonly confetti = new ConfettiCanvas();
+  /** Seconds since the foxes won, or null. */
+  private cheering: number | null = null;
   private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   constructor() {
@@ -388,6 +392,10 @@ export class WorldScene extends Phaser.Scene {
     this.hints.show([]);
     this.sounds.play(round.outcome === 'foxes' ? 'win' : 'lose');
     byId('net-status').hidden = true;
+    if (round.outcome === 'foxes' && !this.reducedMotion.matches) {
+      this.cheering = 0;
+      this.confetti.start();
+    }
     this.menus.showResult({
       outcome: round.outcome,
       fruit: players.teamFruit,
@@ -398,10 +406,20 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
-  /** The round is over: everyone stands still while the prompt is up. */
+  private stopCheering(): void {
+    this.cheering = null;
+    this.confetti.stop();
+  }
+
+  /** The round is over: everyone stands still while the prompt is up, unless the foxes won. */
   private updateResult(dt: number): void {
     if (!this.online || this.online.room.isHost) this.fruit.update(dt);
     this.round.update(dt, 0, 1);
+    if (this.cheering !== null) {
+      this.cheering += dt;
+      this.players.cheer(this.cheering);
+      this.confetti.update(dt);
+    }
     this.cameraController.update(dt);
     if (this.round.acceptsInput) this.useMenuInput();
   }
@@ -438,6 +456,7 @@ export class WorldScene extends Phaser.Scene {
 
   private beginRound(guards: number): void {
     this.leavePause();
+    this.stopCheering();
     this.inMenu = false;
     this.menus.hide();
     byId('menu-button').hidden = false;
@@ -472,6 +491,7 @@ export class WorldScene extends Phaser.Scene {
   /** Empty the orchard and go back to the panning view. */
   private clearGame(): void {
     this.leavePause();
+    this.stopCheering();
     this.inMenu = true;
     byId('menu-button').hidden = true;
     this.players.touch.setVisible(false);
@@ -614,6 +634,9 @@ export class WorldScene extends Phaser.Scene {
       },
       get inMenu() {
         return scene.inMenu;
+      },
+      get confetti() {
+        return scene.confetti.count;
       },
       get round() {
         const n = scene.players.players.length;

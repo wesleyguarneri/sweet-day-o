@@ -42,6 +42,8 @@ npm run dev        # http://localhost:5173
 - **Sound:** the speaker button or the M key switches the sound effects off and on. This is remembered too.
 - **Menu during a round:** the button next to the speaker, or Esc, offers **Keep playing** and **Main menu**.
   On one screen the game pauses meanwhile; an online round goes on. If the host leaves, the room closes.
+- **Winning:** confetti, a fanfare and foxes jumping for joy, then the result. Anyone who has asked their device for
+  less motion gets just the fanfare and the result.
 - **After a round:** play again with the same foxes, or go back to the menu.
 - **Shaking:** stand next to a fruit tree's trunk and press your shake button. The fox grabs the nearer
   side of the trunk and all its fruit falls, spread evenly around the front and sides of the tree. Trees without fruit can't be shaken.

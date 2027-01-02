@@ -14,6 +14,8 @@ export const GUARD_HOLD_SECONDS = 5;
 /** Seconds after a round ends before a button press can choose what's next,
  * so someone still mashing "shake" doesn't skip the result. */
 export const RESTART_DELAY = 1;
+/** After a win the foxes cheer first; the card shows up during this time (s, see #menu-result.win). */
+export const CHEER_SECONDS = 2;
 
 export type Outcome = 'foxes' | 'guards';
 
@@ -46,7 +48,7 @@ export class Round {
 
   /** True once a button press may leave the result screen. */
   get acceptsInput(): boolean {
-    return this.over && this.endedFor >= RESTART_DELAY;
+    return this.over && this.endedFor >= (this.outcome === 'foxes' ? CHEER_SECONDS : RESTART_DELAY);
   }
 
   /** Advance the round. Returns the outcome only on the step the round ends. */

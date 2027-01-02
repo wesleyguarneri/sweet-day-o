@@ -478,3 +478,43 @@ body:not(.touch) .touch-only,
     gap: 8px;
   }
 }
+
+#confetti {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* A win: no dimming, so the confetti stays bright, and the card waits while the foxes cheer. */
+#menu-result.win {
+  box-shadow: 0 calc(var(--px) * 2) 0 rgba(20, 30, 20, 0.45);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #menu-result.win {
+    animation: card-in 0.35s 1.5s cubic-bezier(0.3, 1.6, 0.6, 1) backwards;
+  }
+
+  #menu-result.win h2 {
+    animation: title-glow 1.2s steps(1) infinite;
+  }
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    pointer-events: none;
+    transform: scale(0.6);
+  }
+}
+
+@keyframes title-glow {
+  0% { color: #f4c838; }
+  25% { color: #ff9a3c; }
+  50% { color: #ff9fb0; }
+  75% { color: #8fd14f; }
+}

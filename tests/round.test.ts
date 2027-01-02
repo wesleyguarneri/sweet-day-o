@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GUARD_HOLD_SECONDS, GUARD_COUNT, RESTART_DELAY, ROUND_SECONDS, Round, teamGoal } from '../src/game/Round.ts';
+import { CHEER_SECONDS, GUARD_HOLD_SECONDS, GUARD_COUNT, RESTART_DELAY, ROUND_SECONDS, Round, teamGoal } from '../src/game/Round.ts';
 
 test('the goal is 30 fruit per fox', () => {
   assert.deepEqual([1, 2, 3, 4, 5].map(teamGoal), [30, 60, 90, 120, 150]);
@@ -50,9 +50,15 @@ test('the result screen takes button presses after a short delay; restart is fre
   r.update(0.1, 50, 1);
   assert.equal(r.acceptsInput, false);
   r.update(RESTART_DELAY, 50, 1);
+  assert.equal(r.acceptsInput, false, 'the foxes are still cheering');
+  r.update(CHEER_SECONDS - RESTART_DELAY, 50, 1);
   assert.equal(r.acceptsInput, true);
   r.restart();
   assert.equal(r.over, false);
   assert.equal(r.acceptsInput, false);
   assert.equal(r.secondsLeft, 180);
+  r.update(ROUND_SECONDS, 0, 1);
+  assert.equal(r.outcome, 'guards');
+  r.update(RESTART_DELAY, 0, 1);
+  assert.equal(r.acceptsInput, true, 'no cheering after a loss');
 });

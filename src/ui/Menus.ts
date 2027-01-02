@@ -218,6 +218,7 @@ export class Menus {
 
   showResult(r: RoundResult): void {
     const won = r.outcome === 'foxes';
+    byId('menu-result').classList.toggle('win', won);
     byId('result-title').textContent = won ? 'Congratulations!' : r.guards ? 'The guards win!' : "Time's up!";
     const who = r.foxes > 1 ? `Together, your ${r.foxes} foxes` : 'You';
     byId('result-message').textContent = won

@@ -231,6 +231,11 @@ export class PlayerManager {
     }
   }
 
+  /** They won! Everyone jumps, one just after the other. `time` is seconds since the win. */
+  cheer(time: number): void {
+    this.players.forEach((p, i) => p.character.cheer(time - i * 0.12));
+  }
+
   /** Start shaking or struggling with a tree standing on this `side` of its trunk; `at` is where to stand. */
   brace(p: LocalPlayer, kind: Effort, side: Side, at: Vec2 | null): void {
     const { x, y } = p.character.intent();

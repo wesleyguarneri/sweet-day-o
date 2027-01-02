@@ -180,7 +180,20 @@ export class Sounds {
       this.tone('sawtooth', 620, 150, 0.32, 0.2 * v);
       this.rustle(900, 0.2, 0.3 * v);
     },
-    win: (v) => this.notes([523, 659, 784, 1047, 784, 1047], 0.12, 0.28, 0.32 * v),
+    // Confetti cannons (in time with ui/confetti.ts), a brass fanfare and a last big chord.
+    win: (v) => {
+      for (const d of [0, 0.7, 1.5]) {
+        this.tone('sine', 240, 60, 0.16, 0.4 * v, d);
+        this.rustle(2600, 0.3, 0.3 * v, d);
+      }
+      const brass = (pitch: number, at: number, seconds: number, volume: number) => {
+        this.tone('sawtooth', pitch, pitch, seconds, volume * 0.3 * v, at);
+        this.tone('triangle', pitch, pitch, seconds, volume * v, at);
+      };
+      for (const [pitch, at, seconds] of [[523, 0.05, 0.16], [523, 0.2, 0.16], [523, 0.35, 0.16], [659, 0.5, 0.35], [523, 0.8, 0.18], [659, 0.95, 0.18], [784, 1.1, 0.4]]) brass(pitch, at, seconds, 0.24);
+      for (const pitch of [523, 659, 784, 1047]) brass(pitch, 1.5, 1.3, 0.14);
+      [1047, 1319, 1568, 2093, 1568, 2093].forEach((p, i) => this.tone('triangle', p, p, 0.2, 0.1 * v, 1.6 + i * 0.1));
+    },
     lose: (v) => this.notes([392, 349, 311, 262], 0.18, 0.35, 0.32 * v),
   };
 }

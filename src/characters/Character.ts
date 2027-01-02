@@ -26,6 +26,8 @@ export class Character {
   /** While hopping to a trunk: where the sprite still is, relative to the motor. */
   private hop: Vec2 = { x: 0, y: 0 };
   private hopLeft = 0;
+  /** How far off the ground a cheering fox is (px). */
+  private lift = 0;
   private basket: Phaser.GameObjects.Image | null = null;
   private basketLevel = 0;
   /** Tired face over the fox's own. */
@@ -186,6 +188,13 @@ export class Character {
     this.syncSprite();
   }
 
+  /** Jump for joy: `time` is how long the party has been going (s). */
+  cheer(time: number): void {
+    this.motor.facing = 'down';
+    this.lift = time < 0 ? 0 : Math.round(Math.abs(Math.sin(time * 7)) * 9);
+    this.syncSprite();
+  }
+
   /** Advance one frame. `leash` limits where the character may walk (see groupLeash). */
   update(dt: number, leash: Rect | null = null): void {
     const intent = this.intent();
@@ -225,16 +234,17 @@ export class Character {
     this.motor.vy = 0;
     this.motor.effort = null;
     this.hopLeft = 0;
+    this.lift = 0;
     this.syncSprite();
   }
 
   private syncSprite(): void {
     const m = this.motor;
     const t = this.hopLeft / HOP_SECONDS;
-    this.sprite.setPosition(m.x + this.hop.x * t, m.y + this.hop.y * t);
+    this.sprite.setPosition(m.x + this.hop.x * t, m.y + this.hop.y * t - this.lift);
     this.sprite.setDepth(DEPTH.objects + m.y);
     // Tag floats 2px above the head; whole pixels keep it crisp.
-    this.tag?.setPosition(Math.round(m.x), Math.round(m.y) - this.def.anchor.y - 2 - this.heapHeight);
+    this.tag?.setPosition(Math.round(m.x), Math.round(m.y) - this.def.anchor.y - 2 - this.heapHeight - this.lift);
     const sideways = m.facing === 'left' || m.facing === 'right';
     const braced = m.effort !== null && this.def.efforts !== undefined;
     // Pushing from the front, seen from behind: the walk on the spot does for that.
