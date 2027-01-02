@@ -104,7 +104,7 @@ for (const id of Object.keys(MAPS) as MapId[]) {
   };
 
   test(`${id}: the map has the right number of fruit trees, with every kind among them`, () => {
-    assert.equal(trees.length, id === 'orchard' ? 15 : 31);
+    assert.equal(trees.length, id === 'orchard' ? 15 : 29);
     const kinds = new Set(trees.map((t) => fruitOfTree(t.kind)));
     assert.deepEqual([...kinds].sort(), ['apple', 'cherry', 'orange', 'peach', 'pear']);
   });
@@ -206,7 +206,6 @@ for (const id of Object.keys(MAPS) as MapId[]) {
     }
     assert.ok(total > trees.length * 5);
     assert.ok(near / total < 0.01, `${near}/${total} landed at the shaker's feet`);
-    assert.ok(FRUIT_TUNING.landingClearance > FRUIT_TUNING.pickupRadius);
   });
 }
 

@@ -99,8 +99,8 @@ test('the trees keep up with the number of foxes', () => {
     const there = trees.filter((o) => treeIsThere(o.kind, foxes));
     const fruit = there.reduce((sum, o) => sum + average + EXTRA_FRUIT[treeHands(o.kind)], 0);
     assert.ok(fruit >= teamGoal(foxes) * 0.95, `${foxes} foxes: ${fruit} fruit for a goal of ${teamGoal(foxes)}`);
-    assert.equal(there.filter((o) => treeHands(o.kind) === 2).length, [0, 4, 2, 2][foxes - 1]);
-    assert.equal(there.filter((o) => treeHands(o.kind) === 3).length, foxes >= 3 ? 2 : 0);
+    assert.equal(there.filter((o) => treeHands(o.kind) === 2).length, foxes >= 2 ? 4 : 0);
+    assert.equal(there.filter((o) => treeHands(o.kind) === 3).length, 0);
     return there.length;
   });
   assert.deepEqual(counts, [13, 16, 22, 28]);
@@ -109,4 +109,14 @@ test('the trees keep up with the number of foxes', () => {
 test('fruit trees stand clear of each other', () => {
   const trees = map.objects.filter((o) => fruitOfTree(o.kind) && treeIsThere(o.kind, 4));
   for (const a of trees) for (const b of trees) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 4 * T, `${a.kind} and ${b.kind} at ${a.x / T},${a.y / T}`);
+});
+
+test('a windmill stands between the corner wall and the square, with room to walk round it', () => {
+  const mills = map.objects.filter((o) => o.kind === 'windmill');
+  assert.equal(mills.length, 1);
+  const [{ x, y }] = mills;
+  assert.ok(x > 37 * T && x < 49 * T && y > 23 * T && y < 30 * T, `${x / T},${y / T}`);
+  for (const [dx, dy] of [[-24, 0], [24, 0], [0, 10], [0, -22], [-24, -22], [24, -22]]) assert.ok(!blocked(x + dx, y + dy), `blocked at ${dx},${dy}`);
+  const near = map.objects.filter((o) => fruitOfTree(o.kind) && Math.hypot(o.x - x, o.y - y) < 4 * T);
+  assert.equal(near.length, 0, 'no fruit tree behind the sails');
 });

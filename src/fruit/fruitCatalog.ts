@@ -135,9 +135,9 @@ export const FRUIT_TUNING = {
   greatShakeReach: 32,
   /** Seconds for an empty spot to grow a new fruit. */
   regrowSeconds: 30,
-  /** A fox can pick up ground fruit within this distance (px) of its feet. */
-  pickupRadius: 10,
-  /** Fruit avoids landing this close (px) to any character (pickupRadius + 4). */
+  /** A fox can pick up ground fruit within this distance (px) of its feet. Generous, so a near miss doesn't drop fruit instead. */
+  pickupRadius: 16,
+  /** Falling fruit avoids landing this close (px) to any character. Much more would push it all to the far side of the tree. */
   landingClearance: 14,
   /** Ground fruit lands this far (px) from the trunk. */
   landingMin: 14,

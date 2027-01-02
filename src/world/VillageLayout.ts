@@ -206,19 +206,21 @@ const FRUIT_TREES: [ObjectKind, number, number][] = [
   ['tree_pear', 77.5, 28.8], // yard above the east road (not on the sketch)
 ];
 
-/** Great trees, which two or three foxes shake together. Each needs room on both sides and in front. */
+/**
+ * Great trees, which two foxes shake together. Each needs room on both sides.
+ * (Triple trees for three foxes exist too, but none is on the map for now: put
+ * a `duo_` and a `triple_` tree in the same place to use one.)
+ */
 const GREAT_TREES: [ObjectKind, number, number][] = [
-  ['duo_orange', 60, 8.2], // north lawn…
-  ['triple_orange', 60, 8.2], // …a tree for three with more foxes
+  ['great_orange', 60, 8.2], // north lawn
   ['great_cherry', 31.5, 41], // above the big pond
-  ['duo_peach', 98.5, 64.4], // south-east lawn, the same
-  ['triple_peach', 98.5, 64.4],
+  ['great_peach', 98.5, 64.4], // south-east lawn
   ['great_peach', 102, 10.8], // on the island
 ];
 
 /** More ordinary trees for three foxes, and again for four, spread over the open lawns. */
 const EXTRA_TREES: [ObjectKind, number, number][] = [
-  ['tree3_orange', 42.5, 27.5], // inside the big corner wall
+  ['tree3_orange', 40, 28], // inside the big corner wall
   ['tree3_apple', 71.5, 40], // south-east of the square
   ['tree3_pear', 42, 48.5], // right of the big pond
   ['tree3_cherry', 80, 5.5], // north edge
@@ -231,6 +233,8 @@ const EXTRA_TREES: [ObjectKind, number, number][] = [
   ['tree4_cherry', 104.5, 54.5], // fenced yard
   ['tree4_pear', 6.5, 29.5], // west homes
 ];
+
+const WINDMILL = { x: 45.5, y: 27.6 };
 
 function placeFruitTrees(b: MapBuilder): void {
   for (const [kind, x, y] of GREAT_TREES) {
@@ -281,6 +285,9 @@ function placeHomes(b: MapBuilder): void {
 }
 
 function dressStart(b: MapBuilder): void {
+  // North-west of the square, in front of the big corner wall. Kept clear, so it's in full view.
+  b.place('windmill', WINDMILL.x, WINDMILL.y, { force: true });
+  b.reserve(WINDMILL.x - 2, WINDMILL.y - 2, WINDMILL.x + 2, WINDMILL.y + 1);
   for (const [x, y] of [[48.6, 29.6], [65.4, 29.6], [47.6, 42.4], [66, 42.6]]) b.place('lamppost', x, y, { force: true });
   const ring: ObjectKind[] = ['flowers_red', 'flowers_yellow', 'flowers_pink', 'tulips', 'flowers_white', 'flowers_purple'];
   for (let i = 0; i < 26; i++) {

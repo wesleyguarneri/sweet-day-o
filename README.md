@@ -48,16 +48,14 @@ npm run dev        # http://localhost:5173
 - **Great trees:** with two or more foxes, four huge trees bear 8 to 10 fruit each, but need two foxes, one on each side. The
   first to press struggles and calls for help until the second presses on the other side; then all the
   fruit falls at once. Walking away lets go. If the struggling fox is out of your view, its **HELP!** label
-  waits at the edge of your screen with an arrow pointing the way. With three or four foxes, two of them (north
-  and south-east) are even bigger triple trees with 13 to 15 fruit, which need a third fox in front; the
-  label counts who is there, such as **HELP! 1/3**. One two-fox tree is always on the island in the north-east pond. They only appear with
+  waits at the edge of your screen with an arrow pointing the way. One is always on the island in the north-east pond. They only appear with
   two or more foxes; in solo games the island has an ordinary tree instead.
 - **Hints:** with a keyboard or gamepad, a label over the fox shows the key and what it does right now.
-- **Collecting:** stand over fruit on the ground and press the same button. Each press picks up one
+- **Collecting:** stand on or close to fruit on the ground and press the same button. Each press picks up one
   fruit, so tap quickly to clear a pile. The panels in the top-right show each player's count.
 - **Speed:** foxes have four speeds: fastest with 0–9 fruit, then slower at 10, 25 and 40. The basket
   on the fox's back looks fuller and heavier at each step, and the bars in each player's panel show the speed.
-  The fox tires at the same steps: it pants, then its cheeks redden, then its whole face is flushed and it huffs quickly. Being caught empties the basket, so the fox is fast again.
+  The fox tires at the same steps: it pants, then its cheeks redden, then at its slowest its whole face is red and it huffs quickly. Being caught empties the basket, so the fox is fast again.
 - **Dropping:** with nothing to shake or pick up, the same button drops fruit behind the fox, one per
   press, so a fox being chased can tap quickly to lose weight and speed up. Dropped fruit doesn't count towards the goal until someone picks it up again. Right after picking up or shaking,
   the button won't drop anything for a moment, so quick taps are safe. With a keyboard or gamepad, the

@@ -20,8 +20,9 @@ export function scatterSpots(
   toward?: Vec2,
 ): Vec2[] {
   const spots: Vec2[] = [];
-  const minRadius = toward ? 18 : 14;
-  const maxRadius = 28 + Math.min(44, count * 0.7);
+  // Dropped fruit lands out of reach, or the next press would pick it up again.
+  const minRadius = toward ? 22 : 14;
+  const maxRadius = (toward ? 34 : 28) + Math.min(44, count * 0.7);
   for (let n = 0; n < count; n++) {
     let pick: Vec2 | null = null;
     for (let attempt = 0; attempt < 16; attempt++) {
